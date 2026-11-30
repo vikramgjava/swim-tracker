@@ -185,20 +185,20 @@ struct StatisticsView: View {
                     let distYMin = max(0, floor((distMin - distStep * 0.5) / distStep) * distStep)
                     let distYMax = ceil((distMax + distStep * 0.5) / distStep) * distStep
 
-                    // Fixed endurance axis: 0–3,200 yards (Alcatraz goal)
-                    let endurCeil: Double = 3200
+                    // Fixed endurance axis: 0 to the profile's continuous goal
+                    let endurCeil: Double = max(ProfileStore.shared.profile.goalDistance, 100)
                     let distYRange = distYMax - distYMin
 
                     // Map endurance (yards) → chart Y (k-yards scale)
-                    // 0yd maps to distYMin, 3200yd maps to distYMax
+                    // 0yd maps to distYMin, the goal maps to distYMax
                     let endurToChart: (Double) -> Double = { yards in
                         guard distYRange > 0 else { return distYMin }
                         return distYMin + (yards / endurCeil) * distYRange
                     }
 
                     // Precompute endurance grid values mapped to chart Y scale
-                    // Every 800yd: 0, 800, 1600, 2400, 3200
-                    let endurGridChartValues = stride(from: 0.0, through: 3200.0, by: 800.0).map { endurToChart($0) }
+                    // Quarter steps of the goal
+                    let endurGridChartValues = stride(from: 0.0, through: endurCeil, by: endurCeil / 4).map { endurToChart($0) }
 
                     // 4-week averages (exclude current incomplete week)
                     let completedWeeks = weeklyTotals.filter { !$0.isCurrent }
@@ -286,14 +286,14 @@ struct StatisticsView: View {
                                 }
                             }
                         }
-                        // Right axis: Endurance (yd) — purple, fixed 0–3,200yd, every 800yd
+                        // Right axis: Endurance (yd) — purple, 0 to goal in quarter steps
                         if hasEnduranceData {
                             AxisMarks(position: .trailing, values: endurGridChartValues) { value in
                                 AxisGridLine(stroke: StrokeStyle(lineWidth: 1))
                                     .foregroundStyle(.purple.opacity(0.18))
                                 AxisValueLabel {
                                     if let chartKm = value.as(Double.self), distYRange > 0 {
-                                        let yards = Int(((chartKm - distYMin) / distYRange) * 3200)
+                                        let yards = Int(((chartKm - distYMin) / distYRange) * endurCeil)
                                         Text("\(yards)")
                                             .font(.caption2)
                                             .foregroundStyle(.purple)
@@ -559,11 +559,9 @@ struct StatisticsView: View {
             case .thisYear:
                 return calendar.date(from: DateComponents(year: calendar.component(.year, from: now), month: 1, day: 1)) ?? currentMonthStart
             case .allTime:
-                // Start from first swim or Aug 2025
-                let firstSwim = allSessions.first?.date
-                let aug2025 = calendar.date(from: DateComponents(year: 2025, month: 8, day: 1)) ?? currentMonthStart
-                let earliest = firstSwim != nil ? min(firstSwim!, aug2025) : aug2025
-                return calendar.dateInterval(of: .month, for: earliest)?.start ?? aug2025
+                // Start from the first logged swim
+                let earliest = allSessions.first?.date ?? currentMonthStart
+                return calendar.dateInterval(of: .month, for: earliest)?.start ?? currentMonthStart
             }
         }()
 

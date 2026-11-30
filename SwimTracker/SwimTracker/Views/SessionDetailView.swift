@@ -482,7 +482,7 @@ struct SessionDetailView: View {
         isAnalyzing = true
         Task {
             do {
-                let analysis = try await service.analyzeWorkout(session: session, recentSessions: recentSessions)
+                let analysis = try await service.analyzeWorkout(session: session, recentSessions: recentSessions, plannedWorkout: linkedWorkout)
                 isAnalyzing = false
                 if let analysis {
                     session.analysis = analysis

@@ -11,15 +11,16 @@ struct ChatView: View {
         sort: \Workout.scheduledDate
     ) private var upcomingWorkouts: [Workout]
     @Query(sort: \EnduranceTarget.weekNumber) private var enduranceTargets: [EnduranceTarget]
+    @Query(sort: \Workout.scheduledDate) private var allWorkouts: [Workout]
+    @Query(sort: \SeasonPhase.order) private var phases: [SeasonPhase]
+    @Query(sort: \CoachNote.createdAt) private var coachNotes: [CoachNote]
+    private var profile: AthleteProfile { ProfileStore.shared.profile }
 
     @State private var service = AnthropicService()
     @State private var insightsService = CoachInsightsService()
     @State private var currentInsights: [CoachInsight] = []
     @State private var messageText = ""
     @State private var showSettings = false
-    @AppStorage("anthropicAPIKey") private var apiKey = ""
-    @AppStorage("healthKitEnabled") private var healthKitEnabled = false
-    @State private var healthKitManager = HealthKitManager()
     @State private var showError = false
     @State private var showWorkoutBanner = false
     @State private var showWorkoutPreview = false
@@ -96,7 +97,7 @@ struct ChatView: View {
                     VStack(spacing: 0) {
                         if showWorkoutBanner {
                             HStack {
-                                Text("\u{2705} Next 3 workouts updated! Check Upcoming tab.")
+                                Text("Workouts saved. See the Upcoming tab.")
                                     .font(.subheadline.bold())
                                 Spacer()
                             }
@@ -155,7 +156,7 @@ struct ChatView: View {
                 }
             }
             .sheet(isPresented: $showSettings) {
-                settingsSheet
+                SettingsView()
             }
             .alert("Error", isPresented: $showError) {
                 Button("OK", role: .cancel) {
@@ -192,16 +193,24 @@ struct ChatView: View {
             }
             .onChange(of: service.pendingEnduranceTargets.count) {
                 if !service.pendingEnduranceTargets.isEmpty {
-                    service.savePendingEnduranceTargets(modelContext: modelContext)
+                    do {
+                        try service.savePendingEnduranceTargets(modelContext: modelContext)
+                    } catch {
+                        service.errorMessage = "Couldn't save endurance targets: \(error.localizedDescription)"
+                    }
                 }
             }
             .sheet(isPresented: $showWorkoutPreview) {
                 WorkoutPreviewModal(
                     workouts: cardWorkouts,
                     onAccept: {
-                        service.acceptWorkouts(modelContext: modelContext)
-                        withAnimation {
-                            workoutCardStatus = .accepted
+                        do {
+                            try service.acceptWorkouts(modelContext: modelContext)
+                            withAnimation {
+                                workoutCardStatus = .accepted
+                            }
+                        } catch {
+                            service.errorMessage = "Couldn't save workouts: \(error.localizedDescription)"
                         }
                     },
                     onReject: {
@@ -215,10 +224,10 @@ struct ChatView: View {
             .sheet(isPresented: $showWorkoutsSheet) {
                 WorkoutsSheetView(
                     onRegenerate: {
-                        sendQuickAction("Regenerate my next 3 workouts based on my recent progress")
+                        sendQuickAction("Regenerate my workouts for the coming week based on my recent progress")
                     },
                     onGenerate: {
-                        sendQuickAction("Generate my next 3 workouts based on my recent progress")
+                        sendQuickAction("Plan my workouts for the coming week based on my recent progress")
                     }
                 )
                 .presentationDetents([.large])
@@ -305,44 +314,6 @@ struct ChatView: View {
         sendMessage()
     }
 
-    private var settingsSheet: some View {
-        NavigationStack {
-            Form {
-                Section("Anthropic API Key") {
-                    SecureField("sk-ant-...", text: $apiKey)
-                        .textContentType(.password)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
-                }
-                Section {
-                    Text("Your API key is stored locally on this device and used only to communicate with the Anthropic API.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                Section("Apple Health") {
-                    Toggle("Import from Apple Health", isOn: $healthKitEnabled)
-                        .onChange(of: healthKitEnabled) { _, newValue in
-                            if newValue {
-                                Task { await healthKitManager.requestAuthorization() }
-                            }
-                        }
-                    Text("Import swim workouts recorded on Apple Watch.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { showSettings = false }
-                }
-            }
-        }
-        .presentationDetents([.medium])
-    }
-
     private var swimContext: String {
         var parts: [String] = []
 
@@ -414,14 +385,13 @@ struct ChatView: View {
               Total swims: \(totalSwims)
               Total distance: \(Int(totalDistance))yd
               Average pace: \(String(format: "%.0f", avgPace))yd/min
-              Goal: 3,200 yards continuous by August 30, 2026
+              Goal: \(profile.formattedGoal) (event: \(profile.eventName), \(profile.eventDate.formatted(date: .abbreviated, time: .omitted)))
             """
             if let pr = prDistance {
                 summary += "\n  Longest single set (no rest >15s): \(Int(pr))yd"
                 if let date = prDate {
                     summary += " (achieved \(date.formatted(date: .abbreviated, time: .omitted)))"
                 }
-                summary += "\n  Endurance target: 3,200 yards continuous (accounts for SF Bay currents during Alcatraz swim)"
             }
             parts.append(summary)
         }
@@ -458,13 +428,16 @@ struct ChatView: View {
         modelContext.insert(userMessage)
 
         let context = swimContext
+        let coachContext = buildCoachContext()
         Task {
             do {
                 let historyWithoutNew = messages
                 let response = try await service.sendMessage(
                     userContent: text,
                     conversationHistory: historyWithoutNew,
-                    swimContext: context
+                    swimContext: context,
+                    coachContext: coachContext,
+                    modelContext: modelContext
                 )
                 let assistantMessage = ChatMessage(content: response, isUser: false)
                 modelContext.insert(assistantMessage)
@@ -477,9 +450,9 @@ struct ChatView: View {
     private func shareLastSwim() {
         guard let lastSwim = sessions.first else { return }
 
-        let totalDistance = sessions.reduce(0) { $0 + $1.distance }
-        let goalDistance = 3200.0
-        let progress = min(totalDistance / goalDistance * 100, 100)
+        let metrics = TrainingMetrics.compute(sessions: Array(sessions), workouts: allWorkouts, profile: profile)
+        let longest = metrics.currentLongestContinuous ?? 0
+        let progress = profile.goalDistance > 0 ? min(longest / profile.goalDistance * 100, 100) : 0
 
         var text = """
         Here's my latest swim data:
@@ -508,7 +481,11 @@ struct ChatView: View {
             text += "\n- Sets: \(data.sets.count)"
         }
 
-        text += "\n\nProgress toward 3,200 yard goal: \(String(format: "%.0f", progress))% (\(Int(totalDistance))yd total)"
+        text += "\n- Longest continuous: \(Int(lastSwim.longestContinuousDistance))yd"
+        if let reason = lastSwim.stopReason, !reason.isEmpty {
+            text += "\n- What made me stop: \(reason)"
+        }
+        text += "\n\nProgress toward the \(Int(profile.goalDistance).formatted()) yd continuous goal: \(String(format: "%.0f", progress))% (longest continuous this season: \(Int(longest))yd)"
 
         let recentSwims = sessions.prefix(3)
         if recentSwims.count > 1 {
@@ -518,10 +495,19 @@ struct ChatView: View {
             }
         }
 
-        text += "\n\nPlease analyze my progress and give me my next 3 workouts."
+        text += "\n\nPlease look at how this went and plan my workouts for the coming week."
 
         messageText = text
         sendMessage()
+    }
+
+    private func buildCoachContext() -> CoachContext {
+        CoachContext(
+            profile: profile,
+            phases: phases.map(\.snapshot),
+            notes: coachNotes.map { CoachNoteSnapshot(text: $0.text, category: $0.category, createdAt: $0.createdAt) },
+            metrics: TrainingMetrics.compute(sessions: Array(sessions), workouts: allWorkouts, profile: profile)
+        )
     }
 
     private func scrollToBottom(proxy: ScrollViewProxy) {
@@ -607,5 +593,5 @@ struct MessageBubble: View {
 
 #Preview {
     ChatView(isDarkMode: .constant(false))
-        .modelContainer(for: [SwimSession.self, ChatMessage.self, Workout.self, EnduranceTarget.self], inMemory: true)
+        .modelContainer(for: [SwimSession.self, ChatMessage.self, Workout.self, EnduranceTarget.self, SeasonPhase.self, CoachNote.self], inMemory: true)
 }

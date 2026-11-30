@@ -9,39 +9,56 @@ struct UpcomingView: View {
         sort: \Workout.scheduledDate
     ) private var upcomingWorkouts: [Workout]
 
+    @Query(sort: \SeasonPhase.order) private var phases: [SeasonPhase]
+
     @State private var selectedWorkout: Workout? = nil
     @State private var completionDate: Date = .now
     @State private var completionDuration: Double = 30
-
-    private var nextWorkouts: [Workout] {
-        Array(upcomingWorkouts.prefix(3))
-    }
+    @State private var showSettings = false
 
     var body: some View {
         NavigationStack {
-            Group {
-                if nextWorkouts.isEmpty {
-                    ContentUnavailableView(
-                        "No Workouts Scheduled",
-                        systemImage: "calendar.badge.plus",
-                        description: Text("Check back after chatting with Coach!")
-                    )
-                } else {
-                    List(nextWorkouts) { workout in
-                        WorkoutCard(workout: workout) {
-                            openWorkout(workout)
+            List {
+                Section {
+                    NavigationLink {
+                        SeasonPlanView()
+                    } label: {
+                        SeasonPlanSummary(phases: phases)
+                    }
+                } header: {
+                    Text("Season Plan")
+                }
+
+                Section {
+                    if upcomingWorkouts.isEmpty {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("No workouts scheduled")
+                                .font(.headline)
+                            Text("Ask the coach in the Coach tab to plan your week.")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
                         }
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            openWorkout(workout)
+                        .padding(.vertical, 4)
+                    } else {
+                        ForEach(upcomingWorkouts) { workout in
+                            Button {
+                                openWorkout(workout)
+                            } label: {
+                                WorkoutCard(workout: workout) {
+                                    openWorkout(workout)
+                                }
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
-                    .listStyle(.plain)
+                } header: {
+                    Text("Next Workouts")
                 }
             }
+            .listStyle(.insetGrouped)
             .navigationTitle("Upcoming")
-            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                #if DEBUG
                 if upcomingWorkouts.isEmpty {
                     ToolbarItem(placement: .topBarLeading) {
                         Button {
@@ -51,14 +68,16 @@ struct UpcomingView: View {
                         }
                     }
                 }
+                #endif
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
-                        isDarkMode.toggle()
+                        showSettings = true
                     } label: {
-                        Image(systemName: isDarkMode ? "sun.max.fill" : "moon.fill")
+                        Label("Settings", systemImage: "gearshape")
                     }
                 }
             }
+            .sheet(isPresented: $showSettings) { SettingsView() }
             .sheet(item: $selectedWorkout) { workout in
                 WorkoutDetailSheet(
                     workout: workout,
@@ -140,12 +159,18 @@ struct WorkoutDetailSheet: View {
                     }
                 }
 
-                if let notes = workout.notes, !notes.isEmpty {
-                    Section("Notes") {
+                if let short = workout.shortVersion {
+                    Section("Short on Time? (~25 min)") {
+                        Text(short)
+                            .font(.subheadline)
+                    }
+                }
+
+                if let notes = workout.notesWithoutShortVersion {
+                    Section("Coach Notes") {
                         Text(notes)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
-                            .italic()
                     }
                 }
 
@@ -273,5 +298,5 @@ struct SetRow: View {
 
 #Preview {
     UpcomingView(isDarkMode: .constant(false))
-        .modelContainer(for: [SwimSession.self, Workout.self], inMemory: true)
+        .modelContainer(for: [SwimSession.self, Workout.self, SeasonPhase.self], inMemory: true)
 }

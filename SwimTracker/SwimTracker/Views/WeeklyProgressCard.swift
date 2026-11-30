@@ -5,7 +5,7 @@ struct WeeklyEnduranceCard: View {
     var enduranceTargets: [EnduranceTarget] = []
 
     private var service: WeeklyEnduranceService {
-        WeeklyEnduranceService(enduranceTargets: enduranceTargets)
+        WeeklyEnduranceService(enduranceTargets: enduranceTargets, profile: ProfileStore.shared.profile)
     }
 
     private var thisWeek: WeeklyEnduranceProgress {

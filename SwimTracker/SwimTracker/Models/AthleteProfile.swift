@@ -1,0 +1,243 @@
+import Foundation
+import Observation
+
+/// Pool distance unit. The app stores and shows distances in yards; the unit tells the coach what pool you swim in.
+enum PoolUnit: String, Codable, CaseIterable, Identifiable {
+    case yards
+    case meters
+
+    var id: String { rawValue }
+    var shortLabel: String { self == .yards ? "yd" : "m" }
+    var label: String { self == .yards ? "Yards" : "Meters" }
+}
+
+/// Everything the app knows about the athlete and their season. Persisted as JSON in UserDefaults.
+/// Weekdays use `Calendar` numbering: 1 = Sunday … 7 = Saturday.
+struct AthleteProfile: Codable, Equatable {
+    // Event
+    var eventName: String
+    var eventDate: Date
+    var eventDistanceMiles: Double
+
+    // Pool goal
+    var goalDistance: Double        // yards continuous
+    var goalDate: Date
+
+    // Season
+    var trainingStartDate: Date
+
+    // Pool
+    var poolLength: Int
+    var poolUnit: PoolUnit
+    var poolLengthChangedAt: Date?
+
+    // Week shape
+    var swimDaysPerWeek: Int
+    var preferredSwimDays: [Int]
+    var strengthDays: [Int]
+    var heavyLegDays: [Int]
+    var minimumWeekSwims: Int
+    var minimumSwimMinutes: Int
+
+    // Fitness
+    /// Used as "current longest continuous swim" until a swim is logged in the current season.
+    var currentLongestOverride: Double?
+
+    // About the athlete (free text passed to the coach)
+    var athleteNotes: String
+
+    // Coach
+    var aiModel: String
+
+    // Reminders
+    var workoutRemindersEnabled: Bool
+    var workoutReminderHour: Int
+    var weeklyCheckInEnabled: Bool
+
+    static let defaultModel = "claude-sonnet-5-5"
+
+    static var `default`: AthleteProfile {
+        let cal = Calendar.current
+        func date(_ y: Int, _ m: Int, _ d: Int) -> Date {
+            cal.date(from: DateComponents(year: y, month: m, day: d)) ?? .now
+        }
+        return AthleteProfile(
+            eventName: "Alcatraz crossing",
+            eventDate: date(2027, 9, 12),
+            eventDistanceMiles: 1.5,
+            goalDistance: 3200,
+            goalDate: date(2027, 8, 15),
+            trainingStartDate: SeasonCalendar.weekStart(for: .now),
+            poolLength: 25,
+            poolUnit: .yards,
+            poolLengthChangedAt: nil,
+            swimDaysPerWeek: 3,
+            preferredSwimDays: [2, 4, 7],     // Mon, Wed, Sat
+            strengthDays: [1, 3, 5],          // Sun, Tue, Thu
+            heavyLegDays: [1],                // Sun
+            minimumWeekSwims: 2,
+            minimumSwimMinutes: 20,
+            currentLongestOverride: 350,
+            athleteNotes: """
+            Restarting after a long break: last swam around September 2026 at about 500 m continuous. \
+            The previous attempt lapsed because of boredom with swimming and some fatigue. \
+            Does strength training 3-4 times a week and wants to keep it. \
+            Lives near Berkeley/Oakland and is open to a masters group or lessons if the time commitment is reasonable.
+            """,
+            aiModel: defaultModel,
+            workoutRemindersEnabled: false,
+            workoutReminderHour: 7,
+            weeklyCheckInEnabled: false
+        )
+    }
+
+    init(eventName: String, eventDate: Date, eventDistanceMiles: Double, goalDistance: Double, goalDate: Date,
+         trainingStartDate: Date, poolLength: Int, poolUnit: PoolUnit, poolLengthChangedAt: Date?,
+         swimDaysPerWeek: Int, preferredSwimDays: [Int], strengthDays: [Int], heavyLegDays: [Int],
+         minimumWeekSwims: Int, minimumSwimMinutes: Int, currentLongestOverride: Double?,
+         athleteNotes: String, aiModel: String, workoutRemindersEnabled: Bool, workoutReminderHour: Int,
+         weeklyCheckInEnabled: Bool) {
+        self.eventName = eventName
+        self.eventDate = eventDate
+        self.eventDistanceMiles = eventDistanceMiles
+        self.goalDistance = goalDistance
+        self.goalDate = goalDate
+        self.trainingStartDate = trainingStartDate
+        self.poolLength = poolLength
+        self.poolUnit = poolUnit
+        self.poolLengthChangedAt = poolLengthChangedAt
+        self.swimDaysPerWeek = swimDaysPerWeek
+        self.preferredSwimDays = preferredSwimDays
+        self.strengthDays = strengthDays
+        self.heavyLegDays = heavyLegDays
+        self.minimumWeekSwims = minimumWeekSwims
+        self.minimumSwimMinutes = minimumSwimMinutes
+        self.currentLongestOverride = currentLongestOverride
+        self.athleteNotes = athleteNotes
+        self.aiModel = aiModel
+        self.workoutRemindersEnabled = workoutRemindersEnabled
+        self.workoutReminderHour = workoutReminderHour
+        self.weeklyCheckInEnabled = weeklyCheckInEnabled
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case eventName, eventDate, eventDistanceMiles, goalDistance, goalDate, trainingStartDate
+        case poolLength, poolUnit, poolLengthChangedAt, swimDaysPerWeek, preferredSwimDays
+        case strengthDays, heavyLegDays, minimumWeekSwims, minimumSwimMinutes, currentLongestOverride
+        case athleteNotes, aiModel, workoutRemindersEnabled, workoutReminderHour, weeklyCheckInEnabled
+    }
+
+    /// Tolerant decoding: any field missing from an older saved profile falls back to the default.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = AthleteProfile.default
+        eventName = try c.decodeIfPresent(String.self, forKey: .eventName) ?? d.eventName
+        eventDate = try c.decodeIfPresent(Date.self, forKey: .eventDate) ?? d.eventDate
+        eventDistanceMiles = try c.decodeIfPresent(Double.self, forKey: .eventDistanceMiles) ?? d.eventDistanceMiles
+        goalDistance = try c.decodeIfPresent(Double.self, forKey: .goalDistance) ?? d.goalDistance
+        goalDate = try c.decodeIfPresent(Date.self, forKey: .goalDate) ?? d.goalDate
+        trainingStartDate = try c.decodeIfPresent(Date.self, forKey: .trainingStartDate) ?? d.trainingStartDate
+        poolLength = try c.decodeIfPresent(Int.self, forKey: .poolLength) ?? d.poolLength
+        poolUnit = try c.decodeIfPresent(PoolUnit.self, forKey: .poolUnit) ?? d.poolUnit
+        poolLengthChangedAt = try c.decodeIfPresent(Date.self, forKey: .poolLengthChangedAt)
+        swimDaysPerWeek = try c.decodeIfPresent(Int.self, forKey: .swimDaysPerWeek) ?? d.swimDaysPerWeek
+        preferredSwimDays = try c.decodeIfPresent([Int].self, forKey: .preferredSwimDays) ?? d.preferredSwimDays
+        strengthDays = try c.decodeIfPresent([Int].self, forKey: .strengthDays) ?? d.strengthDays
+        heavyLegDays = try c.decodeIfPresent([Int].self, forKey: .heavyLegDays) ?? d.heavyLegDays
+        minimumWeekSwims = try c.decodeIfPresent(Int.self, forKey: .minimumWeekSwims) ?? d.minimumWeekSwims
+        minimumSwimMinutes = try c.decodeIfPresent(Int.self, forKey: .minimumSwimMinutes) ?? d.minimumSwimMinutes
+        currentLongestOverride = try c.decodeIfPresent(Double.self, forKey: .currentLongestOverride)
+        athleteNotes = try c.decodeIfPresent(String.self, forKey: .athleteNotes) ?? d.athleteNotes
+        aiModel = try c.decodeIfPresent(String.self, forKey: .aiModel) ?? d.aiModel
+        workoutRemindersEnabled = try c.decodeIfPresent(Bool.self, forKey: .workoutRemindersEnabled) ?? d.workoutRemindersEnabled
+        workoutReminderHour = try c.decodeIfPresent(Int.self, forKey: .workoutReminderHour) ?? d.workoutReminderHour
+        weeklyCheckInEnabled = try c.decodeIfPresent(Bool.self, forKey: .weeklyCheckInEnabled) ?? d.weeklyCheckInEnabled
+    }
+
+    // MARK: - Derived
+
+    var seasonStart: Date { SeasonCalendar.weekStart(for: trainingStartDate) }
+
+    var eventDistanceYards: Double { eventDistanceMiles * 1760 }
+
+    var formattedGoal: String {
+        "\(Int(goalDistance).formatted()) yd continuous by \(goalDate.formatted(date: .abbreviated, time: .omitted))"
+    }
+
+    static func weekdayName(_ day: Int, short: Bool = false) -> String {
+        let symbols = short ? Calendar.current.shortWeekdaySymbols : Calendar.current.weekdaySymbols
+        guard (1...7).contains(day) else { return "?" }
+        return symbols[day - 1]
+    }
+
+    static func weekdayList(_ days: [Int]) -> String {
+        days.isEmpty ? "none" : days.sorted().map { weekdayName($0) }.joined(separator: ", ")
+    }
+}
+
+/// Week maths shared by the plan, the endurance charts and the coach. Weeks start on Sunday.
+enum SeasonCalendar {
+    static var calendar: Calendar = {
+        var cal = Calendar.current
+        cal.firstWeekday = 1
+        return cal
+    }()
+
+    static func weekStart(for date: Date) -> Date {
+        calendar.dateInterval(of: .weekOfYear, for: date)?.start ?? calendar.startOfDay(for: date)
+    }
+
+    /// 0-based week number of `date` counted from the week containing `seasonStart`.
+    static func weekNumber(of date: Date, seasonStart: Date) -> Int {
+        let start = weekStart(for: seasonStart)
+        let target = weekStart(for: date)
+        let days = calendar.dateComponents([.day], from: start, to: target).day ?? 0
+        return Int((Double(days) / 7.0).rounded(.down))
+    }
+
+    static func startOfWeek(number: Int, seasonStart: Date) -> Date {
+        calendar.date(byAdding: .day, value: number * 7, to: weekStart(for: seasonStart)) ?? seasonStart
+    }
+
+    static func days(from a: Date, to b: Date) -> Int {
+        calendar.dateComponents([.day], from: calendar.startOfDay(for: a), to: calendar.startOfDay(for: b)).day ?? 0
+    }
+}
+
+/// Observable, persisted holder for the profile. Use `ProfileStore.shared` from the main thread.
+@Observable
+final class ProfileStore {
+    static let shared = ProfileStore()
+    static let storageKey = "athleteProfile.v1"
+
+    private let defaults: UserDefaults
+
+    var profile: AthleteProfile {
+        didSet {
+            guard profile != oldValue else { return }
+            if profile.poolLength != oldValue.poolLength || profile.poolUnit != oldValue.poolUnit {
+                profile.poolLengthChangedAt = .now
+            }
+            save()
+        }
+    }
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        if let data = defaults.data(forKey: Self.storageKey),
+           let decoded = try? JSONDecoder().decode(AthleteProfile.self, from: data) {
+            profile = decoded
+        } else {
+            profile = .default
+            if let data = try? JSONEncoder().encode(profile) {
+                defaults.set(data, forKey: Self.storageKey)
+            }
+        }
+    }
+
+    private func save() {
+        if let data = try? JSONEncoder().encode(profile) {
+            defaults.set(data, forKey: Self.storageKey)
+        }
+    }
+}

@@ -20,40 +20,31 @@ struct EnduranceProgressionSection: View {
 
     @State private var showAllWeeks = false
 
+    private var profile: AthleteProfile { ProfileStore.shared.profile }
+
     private var coachService: WeeklyEnduranceService {
-        WeeklyEnduranceService(enduranceTargets: enduranceTargets)
+        WeeklyEnduranceService(enduranceTargets: enduranceTargets, profile: profile)
     }
 
     private var hasCoachTargets: Bool {
-        !enduranceTargets.isEmpty
+        coachService.hasCoachTargets
     }
 
-    // Constants (yards)
-    private let startingEndurance = 55.0
-    private let goalDistance = 3200.0
+    // Season values (yards), all from the profile
+    private var startingEndurance: Double {
+        sessions.filter { $0.date >= trainingStart }.min { $0.date < $1.date }?.longestContinuousDistance
+            ?? profile.currentLongestOverride ?? 0
+    }
+    private var goalDistance: Double { profile.goalDistance }
 
-    /// Calendar with Sunday as first day of week
-    private static var sundayCalendar: Calendar = {
-        var cal = Calendar.current
-        cal.firstWeekday = 1 // Sunday
-        return cal
-    }()
+    private static var sundayCalendar: Calendar { SeasonCalendar.calendar }
 
-    /// Week 0 starts Sunday Dec 28, 2025 (the Sunday before Jan 1, 2026)
-    private static let trainingStart: Date = {
-        // Dec 28, 2025 is a Sunday
-        Calendar.current.date(from: DateComponents(year: 2025, month: 12, day: 28))!
-    }()
-
-    private static let goalDate: Date = {
-        Calendar.current.date(from: DateComponents(year: 2026, month: 7, day: 30))!
-    }()
+    /// Week 0 is the week containing the training start date.
+    private var trainingStart: Date { profile.seasonStart }
+    private var goalDate: Date { profile.goalDate }
 
     private var totalWeeks: Int {
-        let weeks = Self.sundayCalendar.dateComponents(
-            [.weekOfYear], from: Self.trainingStart, to: Self.goalDate
-        ).weekOfYear ?? 30
-        return max(weeks, 1)
+        max(SeasonCalendar.weekNumber(of: goalDate, seasonStart: trainingStart), 1)
     }
 
     private var fixedWeeklyIncrease: Double {
@@ -62,15 +53,13 @@ struct EnduranceProgressionSection: View {
 
     private var currentBest: Double {
         sessions
-            .filter { $0.date >= Self.trainingStart }
+            .filter { $0.date >= trainingStart }
             .map(\.longestContinuousDistance)
             .max() ?? startingEndurance
     }
 
     private var currentWeekNumber: Int {
-        let weeks = Self.sundayCalendar.dateComponents(
-            [.weekOfYear], from: Self.trainingStart, to: Date()
-        ).weekOfYear ?? 0
+        let weeks = SeasonCalendar.weekNumber(of: Date(), seasonStart: trainingStart)
         return min(max(weeks, 0), totalWeeks)
     }
 
@@ -79,7 +68,7 @@ struct EnduranceProgressionSection: View {
     /// Best achieved up to a given date (only sessions from training start onwards)
     private func bestUpToDate(_ date: Date) -> Double {
         let best = sessions
-            .filter { $0.date >= Self.trainingStart && $0.date <= date }
+            .filter { $0.date >= trainingStart && $0.date <= date }
             .map(\.longestContinuousDistance)
             .max()
         return best ?? startingEndurance
@@ -93,7 +82,7 @@ struct EnduranceProgressionSection: View {
         var points: [EnduranceChartPoint] = []
 
         for week in 0...totalWeeks {
-            let weekStart = calendar.date(byAdding: .weekOfYear, value: week, to: Self.trainingStart)!
+            let weekStart = calendar.date(byAdding: .weekOfYear, value: week, to: trainingStart)!
             let weekEnd = calendar.date(byAdding: .day, value: 6, to: weekStart)!
 
             let fixedTarget = startingEndurance + fixedWeeklyIncrease * Double(week)
@@ -151,8 +140,6 @@ struct EnduranceProgressionSection: View {
 
         // Next week's adaptive/coach target
         let nextWeekTarget: Double = data.indices.contains(curWeek + 1) ? data[curWeek + 1].adaptivePlan : 0
-
-        let planLabel = hasCoachTargets ? "Coach Plan" : "Adaptive"
 
         SectionCard(title: "Endurance Progression", icon: "chart.line.uptrend.xyaxis") {
             VStack(alignment: .leading, spacing: 16) {
@@ -216,7 +203,7 @@ struct EnduranceProgressionSection: View {
                                 .foregroundStyle(.blue)
                         }
                 }
-                .chartYScale(domain: 0...3200)
+                .chartYScale(domain: 0...max(goalDistance, 100))
                 .chartXScale(domain: 0...totalWeeks)
                 .chartXAxis {
                     AxisMarks(values: .stride(by: 5)) { value in
@@ -225,7 +212,7 @@ struct EnduranceProgressionSection: View {
                         AxisValueLabel {
                             if let week = value.as(Int.self) {
                                 let weekDate = Self.sundayCalendar.date(
-                                    byAdding: .weekOfYear, value: week, to: Self.trainingStart
+                                    byAdding: .weekOfYear, value: week, to: trainingStart
                                 )!
                                 let fmt = DateFormatter()
                                 let _ = (fmt.dateFormat = "MM/dd")

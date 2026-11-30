@@ -80,7 +80,7 @@ final class CoachInsightsService {
             results.append(swolfInsight)
         }
 
-        // 5. Goal Proximity (3,200 yards continuous)
+        // 5. Goal Proximity (profile goal, continuous)
         if let goalInsight = checkGoalProximity(sessions: sorted, onAction: onAction) {
             results.append(goalInsight)
         }
@@ -206,14 +206,19 @@ final class CoachInsightsService {
     private func checkSWOLFTrend(lastWeek: [SwimSession], prevWeek: [SwimSession], onAction: @escaping (String) -> Void) -> CoachInsight? {
         // SWOLF value is pool-length-dependent (shorter pool → lower SWOLF for same technique),
         // so skip the comparison if the two windows straddle the 25m → 25y pool change.
-        let poolChangeDate = Calendar.current.date(from: DateComponents(year: 2026, month: 4, day: 17)) ?? .now
+        guard let poolChangeDate = ProfileStore.shared.profile.poolLengthChangedAt else {
+            return swolfComparison(lastWeek: lastWeek, prevWeek: prevWeek, onAction: onAction)
+        }
         let lastAfter = lastWeek.contains { $0.date >= poolChangeDate }
         let lastBefore = lastWeek.contains { $0.date < poolChangeDate }
         let prevAfter = prevWeek.contains { $0.date >= poolChangeDate }
         let prevBefore = prevWeek.contains { $0.date < poolChangeDate }
         let straddle = (lastAfter && lastBefore) || (prevAfter && prevBefore) || (lastAfter != prevAfter && lastBefore != prevBefore)
         if straddle { return nil }
+        return swolfComparison(lastWeek: lastWeek, prevWeek: prevWeek, onAction: onAction)
+    }
 
+    private func swolfComparison(lastWeek: [SwimSession], prevWeek: [SwimSession], onAction: @escaping (String) -> Void) -> CoachInsight? {
         let lastWeekSWOLF = averageSWOLF(for: lastWeek)
         let prevWeekSWOLF = averageSWOLF(for: prevWeek)
 
@@ -248,8 +253,12 @@ final class CoachInsightsService {
     }
 
     private func checkGoalProximity(sessions: [SwimSession], onAction: @escaping (String) -> Void) -> CoachInsight? {
-        let goalDistance = 3200.0 // yards continuous for Alcatraz
-        let currentBest = sessions.map(\.longestContinuousDistance).max() ?? 0
+        let profile = ProfileStore.shared.profile
+        let goalDistance = profile.goalDistance
+        let goalText = "\(Int(goalDistance).formatted()) yd"
+        let currentBest = sessions.filter { $0.date >= profile.seasonStart }.map(\.longestContinuousDistance).max() ?? 0
+
+        guard goalDistance > 0 else { return nil }
 
         guard currentBest > 0 else { return nil }
 
@@ -261,25 +270,25 @@ final class CoachInsightsService {
             return .milestone(
                 icon: "star.fill",
                 title: "Almost There \u{2014} \(percent)% to Goal!",
-                description: "Your best continuous swim is \(Int(currentBest)) yards. You're so close to the 3,200 yard Alcatraz goal!",
+                description: "Your best continuous swim is \(Int(currentBest)) yards. You're close to the \(goalText) goal!",
                 action: InsightAction(label: "View Progress") {
-                    onAction("I'm at \(percent)% of my Alcatraz goal. Analyze how close I am and what I need to do to get there.")
+                    onAction("I'm at \(percent)% of my \(goalText) continuous goal. Analyze how close I am and what I need to do to get there.")
                 }
             )
         } else if percent >= 50 {
             return .milestone(
-                title: "Halfway to Alcatraz! \(percent)%",
-                description: "Your best continuous distance is \(Int(currentBest)) yards out of 3,200. Strong progress!",
+                title: "Past Halfway: \(percent)%",
+                description: "Your best continuous distance is \(Int(currentBest)) yards out of \(goalText). Strong progress!",
                 action: InsightAction(label: "View Progress") {
-                    onAction("I'm at \(percent)% of my Alcatraz goal with \(Int(currentBest)) yards best continuous. What should I focus on next?")
+                    onAction("I'm at \(percent)% of my \(goalText) goal with \(Int(currentBest)) yards best continuous. What should I focus on next?")
                 }
             )
         } else if percent >= 25 {
             return .milestone(
-                title: "\(percent)% to Alcatraz Goal",
-                description: "Best continuous: \(Int(currentBest)) yards of 3,200. You're building a strong foundation!",
+                title: "\(percent)% of Your Goal",
+                description: "Best continuous: \(Int(currentBest)) yards of \(goalText). You're building a strong foundation!",
                 action: InsightAction(label: "View Progress") {
-                    onAction("Analyze my progress toward the 3,200 yard Alcatraz goal \u{2014} currently at \(Int(currentBest)) yards best continuous.")
+                    onAction("Analyze my progress toward the \(goalText) continuous goal \u{2014} currently at \(Int(currentBest)) yards best continuous.")
                 }
             )
         }

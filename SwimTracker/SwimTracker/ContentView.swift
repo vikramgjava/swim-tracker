@@ -30,11 +30,13 @@ struct ContentView: View {
         .preferredColorScheme(isDarkMode ? .dark : .light)
         .task {
             UnitMigration.migrateIfNeeded(modelContext: modelContext)
+            APIKeyStore.migrateFromUserDefaults()
+            SeasonPlanStore.ensurePlan(modelContext, profile: ProfileStore.shared.profile)
         }
     }
 }
 
 #Preview {
     ContentView()
-        .modelContainer(for: [SwimSession.self, ChatMessage.self, Workout.self], inMemory: true)
+        .modelContainer(for: [SwimSession.self, ChatMessage.self, Workout.self, EnduranceTarget.self, SeasonPhase.self, CoachNote.self], inMemory: true)
 }

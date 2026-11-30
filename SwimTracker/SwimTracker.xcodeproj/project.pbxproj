@@ -40,6 +40,14 @@
 		A1B2C3D40000008D /* WeeklyProgressCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40000008C /* WeeklyProgressCard.swift */; };
 		A1B2C3D40000008F /* EnduranceProgressionSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40000008E /* EnduranceProgressionSection.swift */; };
 		A1B2C3D400000091 /* EnduranceTarget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400000090 /* EnduranceTarget.swift */; };
+		B14AC6999D505DAA8D710950 /* AthleteProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = B04AC6999D505DAA8D710950 /* AthleteProfile.swift */; };
+		B1218572F326436A489DF21F /* SeasonPhase.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0218572F326436A489DF21F /* SeasonPhase.swift */; };
+		B167F3ACD525D5B7C9EFCDBB /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B067F3ACD525D5B7C9EFCDBB /* KeychainStore.swift */; };
+		B1FFD38315314423B34A896F /* SeasonPlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0FFD38315314423B34A896F /* SeasonPlanner.swift */; };
+		B109ACFB8BEE79AAA00C54A6 /* TrainingMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = B009ACFB8BEE79AAA00C54A6 /* TrainingMetrics.swift */; };
+		B1E352E89E212DAD077A57D4 /* CoachPromptBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0E352E89E212DAD077A57D4 /* CoachPromptBuilder.swift */; };
+		B1C4E12AE3D6C869C938416B /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0C4E12AE3D6C869C938416B /* SettingsView.swift */; };
+		B1DA8F9E86BD658CD20B30F6 /* SeasonPlanView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0DA8F9E86BD658CD20B30F6 /* SeasonPlanView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -78,6 +86,14 @@
 		A1B2C3D400000090 /* EnduranceTarget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnduranceTarget.swift; sourceTree = "<group>"; };
 		A1B2C3D400000093 /* UnitMigration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnitMigration.swift; sourceTree = "<group>"; };
 		A1B2C3D400000031 /* SwimTracker.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SwimTracker.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B04AC6999D505DAA8D710950 /* AthleteProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AthleteProfile.swift; sourceTree = "<group>"; };
+		B0218572F326436A489DF21F /* SeasonPhase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeasonPhase.swift; sourceTree = "<group>"; };
+		B067F3ACD525D5B7C9EFCDBB /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
+		B0FFD38315314423B34A896F /* SeasonPlanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeasonPlanner.swift; sourceTree = "<group>"; };
+		B009ACFB8BEE79AAA00C54A6 /* TrainingMetrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingMetrics.swift; sourceTree = "<group>"; };
+		B0E352E89E212DAD077A57D4 /* CoachPromptBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachPromptBuilder.swift; sourceTree = "<group>"; };
+		B0C4E12AE3D6C869C938416B /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		B0DA8F9E86BD658CD20B30F6 /* SeasonPlanView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeasonPlanView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -118,6 +134,8 @@
 		A1B2C3D400000022 /* Models */ = {
 			isa = PBXGroup;
 			children = (
+				B0218572F326436A489DF21F /* SeasonPhase.swift */,
+				B04AC6999D505DAA8D710950 /* AthleteProfile.swift */,
 				A1B2C3D400000003 /* SwimSession.swift */,
 				A1B2C3D400000009 /* ChatMessage.swift */,
 				A1B2C3D40000000C /* Workout.swift */,
@@ -130,6 +148,8 @@
 		A1B2C3D400000023 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				B0DA8F9E86BD658CD20B30F6 /* SeasonPlanView.swift */,
+				B0C4E12AE3D6C869C938416B /* SettingsView.swift */,
 				A1B2C3D400000004 /* DashboardView.swift */,
 				A1B2C3D400000005 /* LogSwimView.swift */,
 				A1B2C3D400000006 /* UpcomingView.swift */,
@@ -171,6 +191,9 @@
 		A1B2C3D400000026 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				B0E352E89E212DAD077A57D4 /* CoachPromptBuilder.swift */,
+				B009ACFB8BEE79AAA00C54A6 /* TrainingMetrics.swift */,
+				B0FFD38315314423B34A896F /* SeasonPlanner.swift */,
 				A1B2C3D40000000A /* AnthropicService.swift */,
 				A1B2C3D40000000F /* HealthKitManager.swift */,
 				A1B2C3D400000082 /* CoachInsightsService.swift */,
@@ -182,6 +205,7 @@
 		A1B2C3D400000027 /* Helpers */ = {
 			isa = PBXGroup;
 			children = (
+				B067F3ACD525D5B7C9EFCDBB /* KeychainStore.swift */,
 				A1B2C3D40000000D /* WorkoutSeeder.swift */,
 				A1B2C3D400000093 /* UnitMigration.swift */,
 			);
@@ -258,6 +282,14 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B1DA8F9E86BD658CD20B30F6 /* SeasonPlanView.swift in Sources */,
+				B1C4E12AE3D6C869C938416B /* SettingsView.swift in Sources */,
+				B1E352E89E212DAD077A57D4 /* CoachPromptBuilder.swift in Sources */,
+				B109ACFB8BEE79AAA00C54A6 /* TrainingMetrics.swift in Sources */,
+				B1FFD38315314423B34A896F /* SeasonPlanner.swift in Sources */,
+				B167F3ACD525D5B7C9EFCDBB /* KeychainStore.swift in Sources */,
+				B1218572F326436A489DF21F /* SeasonPhase.swift in Sources */,
+				B14AC6999D505DAA8D710950 /* AthleteProfile.swift in Sources */,
 				A1B2C3D400000011 /* SwimTrackerApp.swift in Sources */,
 				A1B2C3D400000012 /* ContentView.swift in Sources */,
 				A1B2C3D400000013 /* SwimSession.swift in Sources */,

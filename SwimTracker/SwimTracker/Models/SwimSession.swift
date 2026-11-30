@@ -59,6 +59,7 @@ final class SwimSession {
     var healthKitId: String? // HKWorkout UUID to prevent duplicate imports
     var detailedDataJSON: String? // JSON-encoded WorkoutDetailedData
     var analysisJSON: String? // JSON-encoded WorkoutAnalysis
+    var stopReason: String? // what made the swimmer stop: breath, arms, legs, boredom, time (comma separated)
 
     /// Longest continuous swim distance (no rest). Uses detailed set data if available, falls back to total session distance.
     var longestContinuousDistance: Double {

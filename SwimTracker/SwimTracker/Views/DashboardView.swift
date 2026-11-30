@@ -49,16 +49,16 @@ func formatPace(_ minutesPer100m: Double) -> String {
 enum ImportDateRange: String, CaseIterable {
     case last7 = "Last 7 Days"
     case last30 = "Last 30 Days"
-    case sinceAug2025 = "Since Aug 2025"
-    case since2026 = "Since January 2026"
+    case sinceSeasonStart = "Since Season Start"
+    case last12Months = "Last 12 Months"
     case allTime = "All Time"
 
     var startDate: Date {
         switch self {
         case .last7: return Calendar.current.date(byAdding: .day, value: -7, to: .now) ?? .now
         case .last30: return Calendar.current.date(byAdding: .day, value: -30, to: .now) ?? .now
-        case .sinceAug2025: return Calendar.current.date(from: DateComponents(year: 2025, month: 8, day: 1)) ?? .now
-        case .since2026: return Calendar.current.date(from: DateComponents(year: 2026, month: 1, day: 1)) ?? .now
+        case .sinceSeasonStart: return ProfileStore.shared.profile.seasonStart
+        case .last12Months: return Calendar.current.date(byAdding: .month, value: -12, to: .now) ?? .now
         case .allTime: return Calendar.current.date(from: DateComponents(year: 2015, month: 1, day: 1)) ?? .now
         }
     }
@@ -233,8 +233,7 @@ struct DashboardView: View {
             .task {
                 if healthKitEnabled {
                     await healthKitManager.requestAuthorization()
-                    let aug2025 = ImportDateRange.sinceAug2025.startDate
-                    await healthKitManager.fetchSwimWorkouts(from: aug2025, to: .now)
+                    await healthKitManager.fetchSwimWorkouts(from: ImportDateRange.last12Months.startDate, to: .now)
                 }
             }
         }
@@ -243,16 +242,14 @@ struct DashboardView: View {
     // MARK: - Goal Progress
 
     private var goalProgressSection: some View {
-        let goalDistance = 3200.0
-        let bestSession = sessions.max { $0.longestContinuousDistance < $1.longestContinuousDistance }
-        let longestContinuousSwim = bestSession?.longestContinuousDistance ?? 0
-        let progress = min(longestContinuousSwim / goalDistance, 1.0)
-        let _ = {
-            print("[Dashboard] Goal Progress: longestContinuousSwim=\(Int(longestContinuousSwim))yd, progress=\(Int(progress * 100))%")
-        }()
+        let profile = ProfileStore.shared.profile
+        let goalDistance = profile.goalDistance
+        let seasonSessions = sessions.filter { $0.date >= profile.seasonStart }
+        let bestSession = seasonSessions.max { $0.longestContinuousDistance < $1.longestContinuousDistance }
+        let longestContinuousSwim = bestSession?.longestContinuousDistance ?? profile.currentLongestOverride ?? 0
+        let progress = goalDistance > 0 ? min(longestContinuousSwim / goalDistance, 1.0) : 0
 
         // Best longestContinuousDistance per calendar week (last 5 weeks)
-        let sortedByDate = sessions.sorted { $0.date < $1.date }
         let calendar = Calendar.current
         let weeklyBests: [Double] = {
             var result: [Double] = []
@@ -281,14 +278,6 @@ struct DashboardView: View {
             let ratePerWeek = weightedSum / totalWeight
             return ratePerWeek > 0 ? ratePerWeek / 7.0 : nil // convert to yards/day
         }()
-        let _ = {
-            print("[Dashboard] Weekly bests (last 5wk): \(weeklyBests.map { "\(Int($0))yd" }.joined(separator: " → "))")
-            if let rate = weightedRate {
-                print("[Dashboard] Rate calc: \(String(format: "%.1f", rate)) yd/day (\(String(format: "%.0f", rate * 7)) yd/wk)")
-            } else {
-                print("[Dashboard] Rate calc: insufficient data")
-            }
-        }()
 
         let estimatedCompletion: String = {
             guard let rate = weightedRate else { return "Need more data" }
@@ -299,7 +288,7 @@ struct DashboardView: View {
             return estimatedDate?.formatted(date: .abbreviated, time: .omitted) ?? "N/A"
         }()
 
-        let deadline = Calendar.current.date(from: DateComponents(year: 2026, month: 8, day: 30)) ?? .now
+        let deadline = profile.goalDate
         let remaining = goalDistance - longestContinuousSwim
         let daysUntilDeadline = max(Int(deadline.timeIntervalSince(.now) / 86400), 1)
 
@@ -447,7 +436,7 @@ struct HealthKitImportSheet: View {
     @Query(sort: \SwimSession.date, order: .reverse) private var sessions: [SwimSession]
     @Query(sort: \Workout.scheduledDate) private var upcomingWorkouts: [Workout]
 
-    @State private var dateRange: ImportDateRange = .sinceAug2025
+    @State private var dateRange: ImportDateRange = .last12Months
     @State private var selectedWorkout: HKWorkoutProxy?
     @State private var importDifficulty: Int = 5
     @State private var importNotes: String = ""
@@ -826,12 +815,16 @@ struct HealthKitImportSheet: View {
         }
 
         // Trigger AI analysis if session has detailed data and API key is configured
-        let hasApiKey = !(UserDefaults.standard.string(forKey: "anthropicAPIKey") ?? "").isEmpty
+        let hasApiKey = APIKeyStore.hasKey
         if session.detailedData != nil && hasApiKey {
             Task {
                 do {
                     let recentSessions = sessions
-                    let analysis = try await service.analyzeWorkout(session: session, recentSessions: recentSessions)
+                    let analysis = try await service.analyzeWorkout(
+                        session: session,
+                        recentSessions: recentSessions,
+                        plannedWorkout: Workout.find(idString: session.workoutId, in: modelContext)
+                    )
                     if let analysis {
                         session.analysis = analysis
                         analyzedSession = session

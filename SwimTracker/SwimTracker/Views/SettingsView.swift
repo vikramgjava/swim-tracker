@@ -1,0 +1,267 @@
+import SwiftUI
+import SwiftData
+
+struct SettingsView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
+    @Bindable private var store = ProfileStore.shared
+    @Query(sort: \CoachNote.createdAt, order: .reverse) private var notes: [CoachNote]
+
+    @AppStorage("healthKitEnabled") private var healthKitEnabled = false
+    @State private var healthKitManager = HealthKitManager()
+    @State private var apiKey = APIKeyStore.apiKey
+    @State private var showRegenerateConfirm = false
+    @State private var saveError: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                eventSection
+                goalSection
+                weekSection
+                strengthSection
+                fitnessSection
+                poolSection
+                aboutSection
+                coachSection
+                notesSection
+                healthSection
+                planSection
+            }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+            .onChange(of: store.profile.eventDate) { regeneratePlan() }
+            .onChange(of: store.profile.trainingStartDate) { regeneratePlan() }
+            .onChange(of: apiKey) { _, newValue in APIKeyStore.apiKey = newValue }
+            .alert("Couldn't Save", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(saveError ?? "")
+            }
+            .confirmationDialog("Reset the season plan to default dates?", isPresented: $showRegenerateConfirm, titleVisibility: .visible) {
+                Button("Reset Plan", role: .destructive) { regeneratePlan() }
+            } message: {
+                Text("Any changes the coach made to phase dates or milestones will be replaced.")
+            }
+        }
+    }
+
+    // MARK: - Sections
+
+    private var eventSection: some View {
+        Section {
+            TextField("Event name", text: $store.profile.eventName)
+            DatePicker("Event date", selection: $store.profile.eventDate, displayedComponents: .date)
+            Stepper(value: $store.profile.eventDistanceMiles, in: 0.25...10, step: 0.25) {
+                LabeledContent("Distance", value: "\(store.profile.eventDistanceMiles.formatted()) mi")
+            }
+        } header: {
+            Text("Event")
+        } footer: {
+            Text("Changing the event date rebuilds the season plan around it.")
+        }
+    }
+
+    private var goalSection: some View {
+        Section("Pool Goal") {
+            Stepper(value: $store.profile.goalDistance, in: 500...10_000, step: 100) {
+                LabeledContent("Continuous", value: "\(Int(store.profile.goalDistance).formatted()) yd")
+            }
+            DatePicker("Reach it by", selection: $store.profile.goalDate, displayedComponents: .date)
+            DatePicker("Season started", selection: $store.profile.trainingStartDate, displayedComponents: .date)
+        }
+    }
+
+    private var weekSection: some View {
+        Section {
+            Stepper(value: $store.profile.swimDaysPerWeek, in: 1...7) {
+                LabeledContent("Swims per week", value: "\(store.profile.swimDaysPerWeek)")
+            }
+            WeekdayPicker(title: "Preferred swim days", selection: $store.profile.preferredSwimDays)
+            Stepper(value: $store.profile.minimumWeekSwims, in: 1...7) {
+                LabeledContent("Kept week: swims", value: "\(store.profile.minimumWeekSwims)")
+            }
+            Stepper(value: $store.profile.minimumSwimMinutes, in: 5...90, step: 5) {
+                LabeledContent("Kept week: minutes each", value: "\(store.profile.minimumSwimMinutes)")
+            }
+        } header: {
+            Text("Swim Week")
+        } footer: {
+            Text("A week is kept when you swim at least \(store.profile.minimumWeekSwims) times for \(store.profile.minimumSwimMinutes) minutes or more.")
+        }
+    }
+
+    private var strengthSection: some View {
+        Section {
+            WeekdayPicker(title: "Strength days", selection: $store.profile.strengthDays)
+            WeekdayPicker(title: "Heavy leg days", selection: $store.profile.heavyLegDays)
+        } header: {
+            Text("Strength Training")
+        } footer: {
+            Text("The coach avoids long swims the day after a heavy leg day.")
+        }
+    }
+
+    private var fitnessSection: some View {
+        Section {
+            Stepper(value: Binding(
+                get: { store.profile.currentLongestOverride ?? 0 },
+                set: { store.profile.currentLongestOverride = $0 > 0 ? $0 : nil }
+            ), in: 0...10_000, step: 25) {
+                LabeledContent("Longest continuous", value: store.profile.currentLongestOverride.map { "\(Int($0)) yd" } ?? "Not set")
+            }
+        } header: {
+            Text("Starting Point")
+        } footer: {
+            Text("Your estimate, used until you log a swim this season. After that the app uses your logged swims.")
+        }
+    }
+
+    private var poolSection: some View {
+        Section {
+            Stepper(value: $store.profile.poolLength, in: 10...100, step: 5) {
+                LabeledContent("Pool length", value: "\(store.profile.poolLength) \(store.profile.poolUnit.shortLabel)")
+            }
+            Picker("Unit", selection: $store.profile.poolUnit) {
+                ForEach(PoolUnit.allCases) { Text($0.label).tag($0) }
+            }
+        } header: {
+            Text("Pool")
+        } footer: {
+            Text("The app shows distances in yards. The pool setting tells the coach how to write sets.")
+        }
+    }
+
+    private var aboutSection: some View {
+        Section {
+            TextField("About you", text: $store.profile.athleteNotes, axis: .vertical)
+                .lineLimit(3...10)
+        } header: {
+            Text("About You")
+        } footer: {
+            Text("Background the coach should know. Sent with every coach message.")
+        }
+    }
+
+    private var coachSection: some View {
+        Section {
+            SecureField("sk-ant-…", text: $apiKey)
+                .textContentType(.password)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+            TextField("Model", text: $store.profile.aiModel)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .font(.body.monospaced())
+        } header: {
+            Text("Coach")
+        } footer: {
+            Text("Your Anthropic API key is stored in the iOS Keychain on this device and only sent to the Anthropic API.")
+        }
+    }
+
+    @ViewBuilder
+    private var notesSection: some View {
+        Section {
+            if notes.isEmpty {
+                Text("The coach saves notes here when you mention injuries, preferences or what felt hard.")
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(notes) { note in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(note.text)
+                        Text("\(note.category.capitalized) · \(note.createdAt.formatted(date: .abbreviated, time: .omitted))")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .onDelete(perform: deleteNotes)
+            }
+        } header: {
+            Text("Coach Notes")
+        }
+    }
+
+    private var healthSection: some View {
+        Section {
+            Toggle("Import from Apple Health", isOn: $healthKitEnabled)
+                .onChange(of: healthKitEnabled) { _, newValue in
+                    if newValue {
+                        Task { await healthKitManager.requestAuthorization() }
+                    }
+                }
+        } header: {
+            Text("Apple Health")
+        } footer: {
+            Text("Import swim workouts recorded on Apple Watch.")
+        }
+    }
+
+    private var planSection: some View {
+        Section {
+            Button("Reset Season Plan to Defaults", role: .destructive) {
+                showRegenerateConfirm = true
+            }
+        }
+    }
+
+    // MARK: - Actions
+
+    private func regeneratePlan() {
+        SeasonPlanStore.regenerate(modelContext, profile: store.profile)
+    }
+
+    private func deleteNotes(at offsets: IndexSet) {
+        for index in offsets { modelContext.delete(notes[index]) }
+        do {
+            try modelContext.save()
+        } catch {
+            saveError = error.localizedDescription
+        }
+    }
+}
+
+/// Multi-select of weekdays as a row of toggle buttons.
+struct WeekdayPicker: View {
+    let title: String
+    @Binding var selection: [Int]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+            HStack(spacing: 6) {
+                ForEach(orderedDays, id: \.self) { day in
+                    let isOn = selection.contains(day)
+                    Button {
+                        if isOn {
+                            selection.removeAll { $0 == day }
+                        } else {
+                            selection.append(day)
+                            selection.sort()
+                        }
+                    } label: {
+                        Text(AthleteProfile.weekdayName(day, short: true).prefix(2))
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity, minHeight: 36)
+                            .background(isOn ? Color.accentColor : Color(.tertiarySystemFill), in: Capsule())
+                            .foregroundStyle(isOn ? Color.white : Color.primary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(AthleteProfile.weekdayName(day))
+                    .accessibilityAddTraits(isOn ? .isSelected : [])
+                }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private var orderedDays: [Int] {
+        let first = Calendar.current.firstWeekday
+        return (0..<7).map { (first - 1 + $0) % 7 + 1 }
+    }
+}

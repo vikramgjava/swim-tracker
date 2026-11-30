@@ -32,6 +32,23 @@ final class Workout {
     var notes: String?
     var setsJSON: String
 
+    static let shortVersionPrefix = "Short version (~25 min):"
+
+    /// The ~25 minute version the coach wrote, stored inside `notes`.
+    var shortVersion: String? {
+        guard let notes, let range = notes.range(of: Self.shortVersionPrefix) else { return nil }
+        let rest = notes[range.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
+        return rest.isEmpty ? nil : rest
+    }
+
+    /// Coach notes without the short version.
+    var notesWithoutShortVersion: String? {
+        guard let notes else { return nil }
+        let main = notes.components(separatedBy: Self.shortVersionPrefix).first?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return main.isEmpty ? nil : main
+    }
+
     var actualTotalDistance: Int {
         let setsTotal = sets.reduce(0) { $0 + ($1.reps * $1.distance) }
         return setsTotal > 0 ? setsTotal : totalDistance
@@ -75,5 +92,14 @@ final class Workout {
         } else {
             self.setsJSON = "[]"
         }
+    }
+}
+
+extension Workout {
+    /// Looks up a workout by the UUID string stored on a SwimSession.
+    static func find(idString: String?, in context: ModelContext) -> Workout? {
+        guard let idString, let uuid = UUID(uuidString: idString) else { return nil }
+        let descriptor = FetchDescriptor<Workout>(predicate: #Predicate { $0.id == uuid })
+        return try? context.fetch(descriptor).first
     }
 }

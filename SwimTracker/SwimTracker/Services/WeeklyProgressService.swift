@@ -12,26 +12,25 @@ struct WeeklyEnduranceProgress {
 struct WeeklyEnduranceService {
     private let trainingStart: Date
     private let goalDate: Date
-    private let goalDistance = 3200.0
+    private let goalDistance: Double
+    private let startingDistance: Double?
     private let coachTargetLookup: [Int: Double]
 
-    /// Calendar with Sunday as first day of week
-    private static var sundayCalendar: Calendar = {
-        var cal = Calendar.current
-        cal.firstWeekday = 1 // Sunday
-        return cal
-    }()
+    private static var sundayCalendar: Calendar { SeasonCalendar.calendar }
 
     var hasCoachTargets: Bool {
         !coachTargetLookup.isEmpty
     }
 
-    init(enduranceTargets: [EnduranceTarget] = []) {
-        // Week 0 starts Sunday Dec 28, 2025
-        trainingStart = Calendar.current.date(from: DateComponents(year: 2025, month: 12, day: 28)) ?? .now
-        goalDate = Calendar.current.date(from: DateComponents(year: 2026, month: 8, day: 30)) ?? .now
+    /// Week 0 is the week containing the profile's training start date. Coach targets saved before the season
+    /// started belong to an earlier season and are ignored.
+    init(enduranceTargets: [EnduranceTarget] = [], profile: AthleteProfile) {
+        trainingStart = profile.seasonStart
+        goalDate = profile.goalDate
+        goalDistance = profile.goalDistance
+        startingDistance = profile.currentLongestOverride
         var lookup: [Int: Double] = [:]
-        for target in enduranceTargets {
+        for target in Self.currentSeasonTargets(enduranceTargets, profile: profile) {
             lookup[target.weekNumber] = target.targetDistance
         }
         coachTargetLookup = lookup
@@ -124,12 +123,12 @@ struct WeeklyEnduranceService {
 
     // MARK: - Internal
 
+    static func currentSeasonTargets(_ targets: [EnduranceTarget], profile: AthleteProfile) -> [EnduranceTarget] {
+        targets.filter { $0.setDate >= profile.seasonStart }
+    }
+
     func weekNumber(for weekStart: Date) -> Int {
-        let calendar = Self.sundayCalendar
-        return max(
-            calendar.dateComponents([.weekOfYear], from: trainingStart, to: weekStart).weekOfYear ?? 0,
-            0
-        )
+        max(SeasonCalendar.weekNumber(of: weekStart, seasonStart: trainingStart), 0)
     }
 
     // MARK: - Private
@@ -141,17 +140,13 @@ struct WeeklyEnduranceService {
         }
 
         // Fall back to linear formula
-        let calendar = Self.sundayCalendar
-        let totalWeeks = max(
-            calendar.dateComponents([.weekOfYear], from: trainingStart, to: goalDate).weekOfYear ?? 1,
-            1
-        )
+        let totalWeeks = max(SeasonCalendar.weekNumber(of: goalDate, seasonStart: trainingStart), 1)
         let weeklyIncrement = (goalDistance - baselineDistance) / Double(totalWeeks)
         return (round(baselineDistance + weeklyIncrement * Double(weekNumber)), false)
     }
 
     private func computeBaseline(sessions: [SwimSession]) -> Double {
-        let earliest = sessions.min { $0.date < $1.date }
-        return earliest?.longestContinuousDistance ?? 685.0
+        let earliest = sessions.filter { $0.date >= trainingStart }.min { $0.date < $1.date }
+        return earliest?.longestContinuousDistance ?? startingDistance ?? 0
     }
 }
