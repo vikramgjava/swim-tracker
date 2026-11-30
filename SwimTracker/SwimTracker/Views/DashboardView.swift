@@ -96,7 +96,8 @@ struct DashboardView: View {
     }
 
     private var unimportedCount: Int {
-        healthKitManager.recentSwimWorkouts.filter { !importedIds.contains($0.uuid.uuidString) }.count
+        let dismissed = DismissedImports.ids
+        return healthKitManager.recentSwimWorkouts.filter { !importedIds.contains($0.uuid.uuidString) && !dismissed.contains($0.uuid.uuidString) }.count
     }
 
     var body: some View {
@@ -822,6 +823,23 @@ struct HealthKitImportSheet: View {
     }
 
     private func importSingleWorkout(proxy: HKWorkoutProxy) {
+        DismissedImports.remove(proxy.id)
+        guard !AutoImportService.isAlreadyImported(proxy.id, in: modelContext) else {
+            showImportSuccess = true
+            return
+        }
+        // Already logged by hand? Attach the watch data to that session instead of adding a second one.
+        let manual = AutoImportService.manualSessions(in: modelContext)
+        if let index = AutoImportService.matchingManualSession(date: proxy.date, distance: proxy.distance, in: manual) {
+            let existing = manual[index]
+            AutoImportService.merge(watch: proxy.workout, basics: (proxy.distance, proxy.duration, proxy.date), details: detailedData, into: existing)
+            existing.difficulty = importDifficulty
+            if !importNotes.isEmpty { existing.notes = importNotes }
+            if let reasons = StopReason.encode(importReasons) { existing.stopReason = reasons }
+            try? modelContext.save()
+            showImportSuccess = true
+            return
+        }
         let session = SwimSession(
             date: proxy.date,
             distance: proxy.distance,
@@ -889,8 +907,8 @@ struct HealthKitImportSheet: View {
 
         Task {
             for proxy in workoutsToImport {
-                // Double-check not already imported (could race with SwiftData updates)
-                guard !importedIds.contains(proxy.id) else {
+                // Fresh check: auto import may have added it meanwhile
+                guard !AutoImportService.isAlreadyImported(proxy.id, in: modelContext) else {
                     bulkImportProgress += 1
                     continue
                 }
@@ -901,6 +919,14 @@ struct HealthKitImportSheet: View {
                 let detailsResult = await details
                 let effortResult = await effort
                 let difficulty = effortResult ?? 5
+
+                let manual = AutoImportService.manualSessions(in: modelContext)
+                if let index = AutoImportService.matchingManualSession(date: proxy.date, distance: proxy.distance, in: manual) {
+                    AutoImportService.merge(watch: proxy.workout, basics: (proxy.distance, proxy.duration, proxy.date), details: detailsResult, into: manual[index])
+                    bulkImportedCount += 1
+                    bulkImportProgress += 1
+                    continue
+                }
 
                 let session = SwimSession(
                     date: proxy.date,

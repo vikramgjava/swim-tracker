@@ -122,3 +122,56 @@ final class PlanEditingTests: XCTestCase {
         XCTAssertEqual(AutoImportService.matchPlanned(for: tue, among: [(mon, "mon")]), "mon")
     }
 }
+
+@MainActor
+final class CoachPlanToolTests: XCTestCase {
+    private func plan() -> [PhaseSpec] {
+        var profile = AthleteProfile.default
+        profile.trainingStartDate = SeasonCalendar.calendar.date(from: DateComponents(year: 2026, month: 11, day: 29))!
+        profile.eventDate = SeasonCalendar.calendar.date(from: DateComponents(year: 2027, month: 9, day: 25))!
+        return SeasonPlanner.generate(profile: profile)
+    }
+
+    func testValidEditMovesNeighbours() {
+        let result = AnthropicService.applyPlanChanges([["phase": "Base", "end_date": "2027-05-29"]], to: plan())
+        guard case .success(let (specs, names)) = result else { return XCTFail("expected success") }
+        XCTAssertEqual(names, ["Base"])
+        let build = specs.first { $0.kind == .build }!
+        XCTAssertEqual(CoachPromptBuilder.iso(build.startDate), "2027-05-30")
+    }
+
+    func testEditThatBreaksOrderIsRejected() {
+        let result = AnthropicService.applyPlanChanges([["phase": "Build", "start_date": "2026-11-01", "end_date": "2026-11-10"]], to: plan())
+        guard case .failure = result else { return XCTFail("expected rejection") }
+    }
+
+    func testBackwardsDatesRejectedAndJunkIgnored() {
+        guard case .failure = AnthropicService.applyPlanChanges([["phase": "Base", "start_date": "2027-03-01", "end_date": "2027-02-01"]], to: plan()) else {
+            return XCTFail("expected rejection")
+        }
+        guard case .success(let (_, names)) = AnthropicService.applyPlanChanges([["phase": 42], ["nonsense": true]], to: plan()) else {
+            return XCTFail("junk should be ignored")
+        }
+        XCTAssertTrue(names.isEmpty)
+    }
+
+    func testUnreadableProfileIsKeptNotOverwritten() {
+        let suite = "test.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let junk = Data("not json".utf8)
+        defaults.set(junk, forKey: ProfileStore.storageKey)
+        let store = ProfileStore(defaults: defaults)
+        XCTAssertEqual(store.profile.eventName, AthleteProfile.default.eventName)
+        XCTAssertEqual(defaults.data(forKey: ProfileStore.storageKey + ".unreadable"), junk)
+        XCTAssertEqual(defaults.data(forKey: ProfileStore.storageKey), junk)
+    }
+
+    func testWrongFieldTypeFallsBackPerField() throws {
+        let json = #"{"eventName":"X","poolLength":"twenty-five","goalDistance":2500}"#
+        let p = try JSONDecoder().decode(AthleteProfile.self, from: Data(json.utf8))
+        XCTAssertEqual(p.eventName, "X")
+        XCTAssertEqual(p.goalDistance, 2500)
+        XCTAssertEqual(p.poolLength, 25)
+    }
+}

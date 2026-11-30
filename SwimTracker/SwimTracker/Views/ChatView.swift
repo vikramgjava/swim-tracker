@@ -488,6 +488,8 @@ struct ChatView: View {
         guard !text.isEmpty else { return }
         messageText = ""
 
+        // Snapshot the history before inserting the new message so it isn't sent twice.
+        let historyWithoutNew = Array(messages)
         let userMessage = ChatMessage(content: text, isUser: true)
         modelContext.insert(userMessage)
 
@@ -495,7 +497,6 @@ struct ChatView: View {
         let coachContext = buildCoachContext()
         Task {
             do {
-                let historyWithoutNew = messages
                 let response = try await service.sendMessage(
                     userContent: text,
                     conversationHistory: historyWithoutNew,

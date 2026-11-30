@@ -247,13 +247,20 @@ final class AnthropicService {
         for round in 0..<maxToolRounds {
             let body: [String: Any] = [
                 "model": model,
-                "max_tokens": 4096,
+                "max_tokens": 8192,
                 "system": system,
                 "tools": allTools,
                 "messages": messages
             ]
             let json = try await post(body, apiKey: apiKey)
-            guard let blocks = json["content"] as? [[String: Any]] else { throw AnthropicError.parseError }
+            guard let rawBlocks = json["content"] as? [[String: Any]] else { throw AnthropicError.parseError }
+            // A reply cut off by the token limit may hold half-written tool input; never act on it.
+            if json["stop_reason"] as? String == "max_tokens" {
+                proposedWorkouts = []
+                throw AnthropicError.apiError("The coach's reply was too long and got cut off, so nothing was changed. Try again, or ask for fewer days at a time.")
+            }
+            // Drop tool calls without an id: they can't be answered and would make the next request invalid.
+            let blocks = rawBlocks.filter { $0["type"] as? String != "tool_use" || $0["id"] is String }
 
             var roundText = ""
             var toolResults: [[String: Any]] = []
@@ -261,10 +268,11 @@ final class AnthropicService {
                 let type = block["type"] as? String
                 if type == "text", let text = block["text"] as? String {
                     roundText += text
-                } else if type == "tool_use",
-                          let id = block["id"] as? String,
-                          let name = block["name"] as? String,
-                          let input = block["input"] as? [String: Any] {
+                } else if type == "tool_use", let id = block["id"] as? String {
+                    guard let name = block["name"] as? String, let input = block["input"] as? [String: Any] else {
+                        toolResults.append(["type": "tool_result", "tool_use_id": id, "content": "Error: could not read the tool input.", "is_error": true])
+                        continue
+                    }
                     let result: String
                     switch name {
                     case "update_workouts": result = processWorkoutTool(input: input)
@@ -440,40 +448,62 @@ final class AnthropicService {
     private func processSeasonPlanTool(input: [String: Any], modelContext: ModelContext) -> String {
         guard let changes = input["phases"] as? [[String: Any]] else { return "Error: no phases given" }
         let phases = SeasonPlanStore.fetch(modelContext)
-        var changed: [String] = []
-        var changedOrders: Set<Int> = []
-        for change in changes {
-            guard let name = change["phase"] as? String, let kind = PhaseKind.from(name: name),
-                  let phase = phases.first(where: { $0.kind == kind }) else { continue }
-            changedOrders.insert(phase.order)
-            let newStart = Self.parseISODate(change["start_date"] as? String) ?? phase.startDate
-            let newEnd = Self.parseISODate(change["end_date"] as? String) ?? phase.endDate
-            guard newStart <= newEnd else { continue }
-            phase.startDate = newStart
-            phase.endDate = newEnd
-            if let focus = change["focus"] as? String, !focus.isEmpty { phase.focus = focus }
-            if let milestone = change["milestone"] as? String, !milestone.isEmpty { phase.milestone = milestone }
-            if let met = change["milestone_met"] as? Bool { phase.milestoneMet = met }
-            phase.updatedAt = .now
-            changed.append(phase.name)
-        }
-        // Keep phases back to back: neighbours of changed phases move to close gaps and overlaps.
-        let fixed = SeasonPlanner.makeContiguous(phases.map(\.snapshot), changed: changedOrders)
-        for spec in fixed {
-            if let phase = phases.first(where: { $0.order == spec.order }) {
+        let result = Self.applyPlanChanges(changes, to: phases.map(\.snapshot))
+        switch result {
+        case .failure(let message):
+            return "Error: \(message) Nothing was changed."
+        case .success(let (updated, changedNames)):
+            guard !changedNames.isEmpty else { return "No matching phases were changed." }
+            for spec in updated {
+                guard let phase = phases.first(where: { $0.order == spec.order }) else { continue }
                 phase.startDate = spec.startDate
                 phase.endDate = spec.endDate
+                phase.focus = spec.focus
+                phase.milestone = spec.milestone
+                phase.milestoneMet = spec.milestoneMet
+                phase.updatedAt = .now
             }
+            do {
+                try modelContext.save()
+            } catch {
+                return "Error saving plan: \(error.localizedDescription)"
+            }
+            let reason = (input["reason"] as? String).map { " (\($0))" } ?? ""
+            lastActions.append("Updated season plan: \(changedNames.joined(separator: ", "))\(reason)")
+            return "Updated phases: \(changedNames.joined(separator: ", ")). Phases stay back to back; neighbours moved to fit."
         }
-        do {
-            try modelContext.save()
-        } catch {
-            return "Error saving plan: \(error.localizedDescription)"
+    }
+
+    enum PlanChangeResult {
+        case success(([PhaseSpec], [String]))
+        case failure(String)
+    }
+
+    /// Applies coach edits to a copy of the plan. Neighbours are moved to keep phases back to back; edits that
+    /// would put phases out of order are rejected as a whole.
+    static func applyPlanChanges(_ changes: [[String: Any]], to original: [PhaseSpec]) -> PlanChangeResult {
+        var specs = original.sorted { $0.order < $1.order }
+        var changedOrders: Set<Int> = []
+        var names: [String] = []
+        for change in changes {
+            guard let name = change["phase"] as? String, let kind = PhaseKind.from(name: name),
+                  let i = specs.firstIndex(where: { $0.kind == kind }) else { continue }
+            let newStart = parseISODate(change["start_date"] as? String) ?? specs[i].startDate
+            let newEnd = parseISODate(change["end_date"] as? String) ?? specs[i].endDate
+            guard newStart <= newEnd else { return .failure("\(specs[i].name) would end before it starts.") }
+            specs[i].startDate = newStart
+            specs[i].endDate = newEnd
+            if let focus = change["focus"] as? String, !focus.isEmpty { specs[i].focus = focus }
+            if let milestone = change["milestone"] as? String, !milestone.isEmpty { specs[i].milestone = milestone }
+            if let met = change["milestone_met"] as? Bool { specs[i].milestoneMet = met }
+            changedOrders.insert(specs[i].order)
+            names.append(specs[i].name)
         }
-        guard !changed.isEmpty else { return "No matching phases were changed." }
-        let reason = (input["reason"] as? String).map { " (\($0))" } ?? ""
-        lastActions.append("Updated season plan: \(changed.joined(separator: ", "))\(reason)")
-        return "Updated phases: \(changed.joined(separator: ", "))."
+        let fixed = SeasonPlanner.makeContiguous(specs, changed: changedOrders)
+        for (a, b) in zip(fixed, fixed.dropFirst()) where !(a.startDate <= a.endDate && a.endDate < b.startDate && b.startDate <= b.endDate) {
+            return .failure("That would make \(a.name) and \(b.name) overlap or go out of order. Move both phases.")
+        }
+        return .success((fixed, names))
     }
 
     private func processCoachNoteTool(input: [String: Any], modelContext: ModelContext) -> String {

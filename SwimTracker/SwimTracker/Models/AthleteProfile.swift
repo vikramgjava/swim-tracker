@@ -135,28 +135,28 @@ struct AthleteProfile: Codable, Equatable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let d = AthleteProfile.default
-        eventName = try c.decodeIfPresent(String.self, forKey: .eventName) ?? d.eventName
-        eventDate = try c.decodeIfPresent(Date.self, forKey: .eventDate) ?? d.eventDate
-        eventDistanceMiles = try c.decodeIfPresent(Double.self, forKey: .eventDistanceMiles) ?? d.eventDistanceMiles
-        qualifyingMinutesPerMile = try c.decodeIfPresent(Double.self, forKey: .qualifyingMinutesPerMile) ?? d.qualifyingMinutesPerMile
-        goalDistance = try c.decodeIfPresent(Double.self, forKey: .goalDistance) ?? d.goalDistance
-        goalDate = try c.decodeIfPresent(Date.self, forKey: .goalDate) ?? d.goalDate
-        trainingStartDate = try c.decodeIfPresent(Date.self, forKey: .trainingStartDate) ?? d.trainingStartDate
-        poolLength = try c.decodeIfPresent(Int.self, forKey: .poolLength) ?? d.poolLength
-        poolUnit = try c.decodeIfPresent(PoolUnit.self, forKey: .poolUnit) ?? d.poolUnit
-        poolLengthChangedAt = try c.decodeIfPresent(Date.self, forKey: .poolLengthChangedAt)
-        swimDaysPerWeek = try c.decodeIfPresent(Int.self, forKey: .swimDaysPerWeek) ?? d.swimDaysPerWeek
-        preferredSwimDays = try c.decodeIfPresent([Int].self, forKey: .preferredSwimDays) ?? d.preferredSwimDays
-        strengthDays = try c.decodeIfPresent([Int].self, forKey: .strengthDays) ?? d.strengthDays
-        heavyLegDays = try c.decodeIfPresent([Int].self, forKey: .heavyLegDays) ?? d.heavyLegDays
-        minimumWeekSwims = try c.decodeIfPresent(Int.self, forKey: .minimumWeekSwims) ?? d.minimumWeekSwims
-        minimumSwimMinutes = try c.decodeIfPresent(Int.self, forKey: .minimumSwimMinutes) ?? d.minimumSwimMinutes
-        currentLongestOverride = try c.decodeIfPresent(Double.self, forKey: .currentLongestOverride)
-        athleteNotes = try c.decodeIfPresent(String.self, forKey: .athleteNotes) ?? d.athleteNotes
-        aiModel = try c.decodeIfPresent(String.self, forKey: .aiModel) ?? d.aiModel
-        workoutRemindersEnabled = try c.decodeIfPresent(Bool.self, forKey: .workoutRemindersEnabled) ?? d.workoutRemindersEnabled
-        workoutReminderHour = try c.decodeIfPresent(Int.self, forKey: .workoutReminderHour) ?? d.workoutReminderHour
-        weeklyCheckInEnabled = try c.decodeIfPresent(Bool.self, forKey: .weeklyCheckInEnabled) ?? d.weeklyCheckInEnabled
+        eventName = (try? c.decodeIfPresent(String.self, forKey: .eventName)).flatMap { $0 } ?? d.eventName
+        eventDate = (try? c.decodeIfPresent(Date.self, forKey: .eventDate)).flatMap { $0 } ?? d.eventDate
+        eventDistanceMiles = (try? c.decodeIfPresent(Double.self, forKey: .eventDistanceMiles)).flatMap { $0 } ?? d.eventDistanceMiles
+        qualifyingMinutesPerMile = (try? c.decodeIfPresent(Double.self, forKey: .qualifyingMinutesPerMile)).flatMap { $0 } ?? d.qualifyingMinutesPerMile
+        goalDistance = (try? c.decodeIfPresent(Double.self, forKey: .goalDistance)).flatMap { $0 } ?? d.goalDistance
+        goalDate = (try? c.decodeIfPresent(Date.self, forKey: .goalDate)).flatMap { $0 } ?? d.goalDate
+        trainingStartDate = (try? c.decodeIfPresent(Date.self, forKey: .trainingStartDate)).flatMap { $0 } ?? d.trainingStartDate
+        poolLength = (try? c.decodeIfPresent(Int.self, forKey: .poolLength)).flatMap { $0 } ?? d.poolLength
+        poolUnit = (try? c.decodeIfPresent(PoolUnit.self, forKey: .poolUnit)).flatMap { $0 } ?? d.poolUnit
+        poolLengthChangedAt = (try? c.decodeIfPresent(Date.self, forKey: .poolLengthChangedAt)).flatMap { $0 }
+        swimDaysPerWeek = (try? c.decodeIfPresent(Int.self, forKey: .swimDaysPerWeek)).flatMap { $0 } ?? d.swimDaysPerWeek
+        preferredSwimDays = (try? c.decodeIfPresent([Int].self, forKey: .preferredSwimDays)).flatMap { $0 } ?? d.preferredSwimDays
+        strengthDays = (try? c.decodeIfPresent([Int].self, forKey: .strengthDays)).flatMap { $0 } ?? d.strengthDays
+        heavyLegDays = (try? c.decodeIfPresent([Int].self, forKey: .heavyLegDays)).flatMap { $0 } ?? d.heavyLegDays
+        minimumWeekSwims = (try? c.decodeIfPresent(Int.self, forKey: .minimumWeekSwims)).flatMap { $0 } ?? d.minimumWeekSwims
+        minimumSwimMinutes = (try? c.decodeIfPresent(Int.self, forKey: .minimumSwimMinutes)).flatMap { $0 } ?? d.minimumSwimMinutes
+        currentLongestOverride = (try? c.decodeIfPresent(Double.self, forKey: .currentLongestOverride)).flatMap { $0 }
+        athleteNotes = (try? c.decodeIfPresent(String.self, forKey: .athleteNotes)).flatMap { $0 } ?? d.athleteNotes
+        aiModel = (try? c.decodeIfPresent(String.self, forKey: .aiModel)).flatMap { $0 } ?? d.aiModel
+        workoutRemindersEnabled = (try? c.decodeIfPresent(Bool.self, forKey: .workoutRemindersEnabled)).flatMap { $0 } ?? d.workoutRemindersEnabled
+        workoutReminderHour = (try? c.decodeIfPresent(Int.self, forKey: .workoutReminderHour)).flatMap { $0 } ?? d.workoutReminderHour
+        weeklyCheckInEnabled = (try? c.decodeIfPresent(Bool.self, forKey: .weeklyCheckInEnabled)).flatMap { $0 } ?? d.weeklyCheckInEnabled
     }
 
     // MARK: - Derived
@@ -182,11 +182,12 @@ struct AthleteProfile: Codable, Equatable {
 
 /// Week maths shared by the plan, the endurance charts and the coach. Weeks start on Sunday.
 enum SeasonCalendar {
-    static var calendar: Calendar = {
+    /// Current calendar and time zone (re-read each time, so travelling doesn't shift week boundaries).
+    static var calendar: Calendar {
         var cal = Calendar.current
         cal.firstWeekday = 1
         return cal
-    }()
+    }
 
     static func weekStart(for date: Date) -> Date {
         calendar.dateInterval(of: .weekOfYear, for: date)?.start ?? calendar.startOfDay(for: date)
@@ -229,9 +230,14 @@ final class ProfileStore {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        if let data = defaults.data(forKey: Self.storageKey),
-           let decoded = try? JSONDecoder().decode(AthleteProfile.self, from: data) {
-            profile = decoded
+        if let data = defaults.data(forKey: Self.storageKey) {
+            if let decoded = try? JSONDecoder().decode(AthleteProfile.self, from: data) {
+                profile = decoded
+            } else {
+                // Unreadable (e.g. written by a newer version): keep a copy instead of losing it, use defaults.
+                defaults.set(data, forKey: Self.storageKey + ".unreadable")
+                profile = .default
+            }
         } else {
             profile = .default
             if let data = try? JSONEncoder().encode(profile) {

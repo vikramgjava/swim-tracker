@@ -44,8 +44,9 @@ final class AutoImportService {
 
         let existing = (try? modelContext.fetch(FetchDescriptor<SwimSession>())) ?? []
         let importedIds = Set(existing.compactMap(\.healthKitId))
+        let dismissed = DismissedImports.ids
         let newWorkouts = healthKit.recentSwimWorkouts
-            .filter { !importedIds.contains($0.uuid.uuidString) }
+            .filter { !importedIds.contains($0.uuid.uuidString) && !dismissed.contains($0.uuid.uuidString) }
             .sorted { $0.startDate < $1.startDate }
         guard !newWorkouts.isEmpty else { return 0 }
 
@@ -58,9 +59,7 @@ final class AutoImportService {
             // Already logged by hand (Log Swim or Mark Complete)? Attach the watch data instead of adding a duplicate.
             if let index = Self.matchingManualSession(date: basics.date, distance: basics.distance, in: manualSessions) {
                 let manual = manualSessions.remove(at: index)
-                manual.healthKitId = workout.uuid.uuidString
-                if let details { manual.detailedData = details }
-                manual.applyHealthKitMetadata(from: workout)
+                Self.merge(watch: workout, basics: basics, details: details, into: manual)
                 continue
             }
 
@@ -120,11 +119,55 @@ final class AutoImportService {
         return candidates.first(where: { calendar.isDate($0.0, inSameDayAs: yesterday) })?.1
     }
 
+    /// Copies the watch's measured values onto a hand-logged session (keeps the user's notes, effort and reasons).
+    static func merge(watch workout: HKWorkout, basics: (distance: Double, duration: Double, date: Date),
+                      details: WorkoutDetailedData?, into manual: SwimSession) {
+        manual.healthKitId = workout.uuid.uuidString
+        manual.date = basics.date
+        if basics.distance > 0 { manual.distance = basics.distance }
+        if basics.duration > 0 { manual.duration = basics.duration }
+        if let details { manual.detailedData = details }
+        manual.applyHealthKitMetadata(from: workout)
+    }
+
+    /// Fresh check (not a cached query) for a session with this HealthKit id.
+    static func isAlreadyImported(_ id: String, in context: ModelContext) -> Bool {
+        let descriptor = FetchDescriptor<SwimSession>(predicate: #Predicate { $0.healthKitId == id })
+        return ((try? context.fetchCount(descriptor)) ?? 0) > 0
+    }
+
+    /// Hand-logged sessions (no HealthKit id), fetched fresh.
+    static func manualSessions(in context: ModelContext) -> [SwimSession] {
+        let descriptor = FetchDescriptor<SwimSession>(predicate: #Predicate { $0.healthKitId == nil })
+        return (try? context.fetch(descriptor)) ?? []
+    }
+
     /// A hand-logged session on the same day whose distance is within 25% (or 200 yd) of the watch swim.
     static func matchingManualSession(date: Date, distance: Double, in sessions: [SwimSession], calendar: Calendar = .current) -> Int? {
         sessions.firstIndex { s in
             calendar.isDate(s.date, inSameDayAs: date)
                 && abs(s.distance - distance) <= max(200, distance * 0.25)
         }
+    }
+}
+
+/// HealthKit swims the user deleted from the app, so automatic import does not bring them back.
+enum DismissedImports {
+    private static let key = "dismissedHealthKitIds"
+
+    static var ids: Set<String> {
+        Set(UserDefaults.standard.stringArray(forKey: key) ?? [])
+    }
+
+    static func add(_ id: String) {
+        var set = ids
+        set.insert(id)
+        UserDefaults.standard.set(Array(set), forKey: key)
+    }
+
+    static func remove(_ id: String) {
+        var set = ids
+        guard set.remove(id) != nil else { return }
+        UserDefaults.standard.set(Array(set), forKey: key)
     }
 }

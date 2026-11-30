@@ -52,12 +52,19 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
     }
 
     /// Replaces all workout reminders and the weekly check-in to match the profile.
+    private var generation = 0
+
     func reschedule(workouts: [WorkoutReminder], profile: AthleteProfile, now: Date = .now) async {
+        // Only the newest call may add reminders; an older call that resumes later stops quietly.
+        generation += 1
+        let mine = generation
         let pending = await center.pendingNotificationRequests()
+        guard mine == generation else { return }
         let ours = pending.map(\.identifier).filter { $0.hasPrefix(Self.workoutPrefix) || $0 == Self.weeklyCheckInID }
         center.removePendingNotificationRequests(withIdentifiers: ours)
 
         let settings = await center.notificationSettings()
+        guard mine == generation else { return }
         guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { return }
 
         if profile.workoutRemindersEnabled {
@@ -75,6 +82,7 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
                 content.sound = .default
                 content.userInfo = ["tab": AppTab.upcoming.rawValue]
                 let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
+                guard mine == generation else { return }
                 await add(UNNotificationRequest(identifier: Self.workoutPrefix + w.id.uuidString, content: content, trigger: trigger))
             }
         }

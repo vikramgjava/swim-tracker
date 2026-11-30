@@ -12,6 +12,8 @@ struct SettingsView: View {
     @State private var apiKey = APIKeyStore.apiKey
     @State private var showRegenerateConfirm = false
     @State private var saveError: String?
+    @State private var initialEventDay: Date?
+    @State private var initialSeasonStart: Date?
 
     var body: some View {
         NavigationStack {
@@ -37,8 +39,11 @@ struct SettingsView: View {
                     Button("Done") { dismiss() }
                 }
             }
-            .onChange(of: store.profile.eventDate) { regeneratePlan() }
-            .onChange(of: store.profile.trainingStartDate) { regeneratePlan() }
+            .onAppear {
+                initialEventDay = Calendar.current.startOfDay(for: store.profile.eventDate)
+                initialSeasonStart = store.profile.seasonStart
+            }
+            .onDisappear { regenerateIfDatesChanged() }
             .onChange(of: apiKey) { _, newValue in APIKeyStore.apiKey = newValue }
             .alert("Couldn't Save", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
                 Button("OK", role: .cancel) {}
@@ -68,7 +73,7 @@ struct SettingsView: View {
         } header: {
             Text("Event")
         } footer: {
-            Text("Check the date and cut-off pace against the event's official rules; the defaults are placeholders. Changing the event date rebuilds the season plan.")
+            Text("Check the date and cut-off pace against the event's official rules; the defaults are placeholders. Changing the event date rebuilds the season plan when you close Settings, replacing coach edits to it.")
         }
     }
 
@@ -256,6 +261,18 @@ struct SettingsView: View {
     }
 
     // MARK: - Actions
+
+    /// Rebuilds the plan once, when Settings closes, and only if the event day or season week really changed.
+    private func regenerateIfDatesChanged() {
+        guard let initialEventDay, let initialSeasonStart else { return }
+        let eventChanged = Calendar.current.startOfDay(for: store.profile.eventDate) != initialEventDay
+        let startChanged = store.profile.seasonStart != initialSeasonStart
+        if eventChanged || startChanged {
+            regeneratePlan()
+            self.initialEventDay = Calendar.current.startOfDay(for: store.profile.eventDate)
+            self.initialSeasonStart = store.profile.seasonStart
+        }
+    }
 
     private func regeneratePlan() {
         SeasonPlanStore.regenerate(modelContext, profile: store.profile)

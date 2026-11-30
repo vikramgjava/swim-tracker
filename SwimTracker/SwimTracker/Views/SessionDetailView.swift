@@ -498,6 +498,7 @@ struct SessionDetailView: View {
     }
 
     private func deleteSession() {
+        if let id = session.healthKitId { DismissedImports.add(id) }
         modelContext.delete(session)
         dismiss()
     }
