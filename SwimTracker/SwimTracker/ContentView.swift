@@ -11,6 +11,9 @@ struct ContentView: View {
     @State private var importer = AutoImportService.shared
     @State private var checkInSession: SwimSession?
     @AppStorage(OnboardingView.doneKey) private var didOnboard = false
+    #if DEBUG
+    @State private var debugScreen: DebugScreen?
+    #endif
 
     var body: some View {
         TabView(selection: $router.selectedTab) {
@@ -53,6 +56,17 @@ struct ContentView: View {
         .onChange(of: importer.pendingCheckIns) {
             showNextCheckIn()
         }
+        #if DEBUG
+        .sheet(item: $debugScreen) { screen in
+            DebugScreenView(screen: screen)
+        }
+        .task {
+            if let raw = ProcessInfo.processInfo.environment["DEBUG_SCREEN"], let screen = DebugScreen(rawValue: raw) {
+                try? await Task.sleep(for: .seconds(1.5))
+                debugScreen = screen
+            }
+        }
+        #endif
         .fullScreenCover(isPresented: Binding(get: { !didOnboard }, set: { _ in })) {
             OnboardingView()
         }

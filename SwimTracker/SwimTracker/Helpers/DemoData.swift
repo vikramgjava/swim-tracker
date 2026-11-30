@@ -1,6 +1,7 @@
 #if DEBUG
 import Foundation
 import SwiftData
+import SwiftUI
 
 /// Sample data for simulator screenshots. Only runs in Debug builds launched with `-seedDemoData`.
 enum DemoData {
@@ -86,6 +87,33 @@ enum DemoData {
             remaining -= 100
         }
         return sets
+    }
+}
+
+/// Screens that can be opened at launch for simulator walkthroughs: DEBUG_SCREEN=workout|adjust|checkin|log|knows|chat|onboarding
+enum DebugScreen: String, Identifiable {
+    case workout, adjust, checkin, log, knows, chat, onboarding
+    var id: String { rawValue }
+}
+
+struct DebugScreenView: View {
+    let screen: DebugScreen
+    @Query(sort: \Workout.scheduledDate) private var workouts: [Workout]
+    @Query(sort: \SwimSession.date, order: .reverse) private var sessions: [SwimSession]
+
+    var body: some View {
+        switch screen {
+        case .workout:
+            if let w = workouts.first(where: { !$0.isCompleted && $0.scheduledDate >= Calendar.current.startOfDay(for: .now) }) {
+                NavigationStack { WorkoutDetailView(workout: w) }
+            }
+        case .adjust: AdjustmentSheet(adjustment: .tooHard)
+        case .checkin: if let s = sessions.first { PostSwimCheckInView(session: s) }
+        case .log: LogSwimView()
+        case .knows: CoachKnowsView()
+        case .chat: ChatView()
+        case .onboarding: OnboardingView()
+        }
     }
 }
 #endif

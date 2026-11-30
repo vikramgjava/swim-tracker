@@ -142,16 +142,10 @@ struct WorkoutRow: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
-                HStack(spacing: 10) {
-                    Label("\(workout.actualTotalDistance.formatted()) yd", systemImage: "arrow.left.and.right")
-                    Label("~\(WorkoutPurpose.estimatedMinutes(workout)) min", systemImage: "clock")
-                    if workout.shortVersion != nil {
-                        Label("25-min option", systemImage: "bolt")
-                    }
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .labelStyle(.titleAndIcon)
+                Text(["\(workout.actualTotalDistance.formatted()) yd", "~\(WorkoutPurpose.estimatedMinutes(workout)) min",
+                      workout.shortVersion != nil ? "25-min option" : nil].compactMap { $0 }.joined(separator: " · "))
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, 4)

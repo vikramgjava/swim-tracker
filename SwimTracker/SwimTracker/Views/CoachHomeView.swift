@@ -27,9 +27,6 @@ struct CoachHomeView: View {
                     let next = allWorkouts.first { !$0.isCompleted && $0.scheduledDate >= today }
 
                     verdictCard(snapshot)
-                    if let recap = weeklyRecap(snapshot), recap.swims > 0 || snapshot.metrics.completeWeeks > 0 {
-                        WeeklyRecapCard(recap: recap)
-                    }
                     NextSwimCard(workout: next) {
                         try? PlanActions.generateWeek(in: modelContext, sessions: Array(sessions), workouts: allWorkouts, phases: phases)
                     }
@@ -44,6 +41,9 @@ struct CoachHomeView: View {
                     }
                     if let last = sessions.first {
                         LastSwimReviewCard(session: last, previous: sessions.dropFirst().first, next: next)
+                    }
+                    if let recap = weeklyRecap(snapshot), recap.swims > 0 || snapshot.metrics.completeWeeks > 0 {
+                        WeeklyRecapCard(recap: recap)
                     }
                     adjustCard
                 }
@@ -155,8 +155,9 @@ struct CoachHomeView: View {
         } label: {
             HStack {
                 Image(systemName: "bubble.left.and.text.bubble.right")
-                Text(APIKeyStore.hasKey ? "Ask your coach…" : "Ask your coach (needs an API key)")
+                Text("Ask your coach…")
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
                 Spacer()
                 Image(systemName: "arrow.up.circle.fill")
                     .font(.title3)
