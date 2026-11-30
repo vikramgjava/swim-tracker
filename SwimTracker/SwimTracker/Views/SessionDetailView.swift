@@ -364,6 +364,14 @@ struct SessionDetailView: View {
             }
         }
 
+        Section {
+            NavigationLink {
+                SwimComparisonView(session: session)
+            } label: {
+                Label("Compare with a Similar Swim", systemImage: "arrow.left.arrow.right")
+            }
+        }
+
         if !session.notes.isEmpty {
             Section("Notes") {
                 Text(session.notes)

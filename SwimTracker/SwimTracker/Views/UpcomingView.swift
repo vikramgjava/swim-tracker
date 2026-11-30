@@ -228,7 +228,9 @@ enum PlanActions {
                                              profile: profile, phases: specs)
         try WeekPlanner.generate(in: context, profile: profile, phases: specs, metrics: snapshot.metrics,
                                  currentLevel: snapshot.projection.currentLevel ?? snapshot.metrics.currentLongestContinuous,
-                                 previousBest: sessions.map(\.longestContinuousDistance).max())
+                                 previousBest: sessions.map(\.longestContinuousDistance).max(),
+                                 thresholdSecondsPer100: ThresholdPace.series(sessions.filter { $0.isTimeTrial == true }
+                                     .map { ThresholdPace.Test(date: $0.date, distance: $0.distance, minutes: $0.duration) }).last?.secondsPer100)
     }
 
     /// Fills the coming week automatically when nothing at all is planned.

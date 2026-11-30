@@ -84,6 +84,11 @@ enum CoachContextFactory {
         if let stated = profile.currentLongestOverride {
             lines.append("  Athlete's own estimate of today's continuous level: \(Int(stated)) yd (the plan starts here unless there is a swim in the last 8 weeks)")
         }
+        let tests = ThresholdPace.series(sessions.filter { $0.isTimeTrial == true }.map { ThresholdPace.Test(date: $0.date, distance: $0.distance, minutes: $0.duration) })
+        if let t = tests.last {
+            let targets = ThresholdPace.targets(threshold: t.secondsPer100)
+            lines.append("  Threshold pace from the \(t.distance) yd test on \(CoachPromptBuilder.iso(t.date)): \(formatPace(t.secondsPer100 / 60))/100 yd; set steady repeats near \(formatPace(targets.steady / 60)) and the long swim near \(formatPace(targets.long / 60))")
+        }
         lines.append("  Use the best ever only to judge how fast they can rebuild (faster than a beginner), never to raise today's starting level.")
         return lines.joined(separator: "\n")
     }

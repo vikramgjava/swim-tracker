@@ -66,6 +66,8 @@ struct StatisticsView: View {
         let now = Date.now
         let weekly: ([(date: Date, value: Double)]) -> [TechniqueAnalytics.WeekValue] = { TechniqueAnalytics.weekly($0, from: start, to: now) }
         let strokes = weekly(technique.compactMap { s in TechniqueAnalytics.strokesPerLength(s, poolYards: poolYards).map { (s.date, $0) } })
+        let recordSwims = allSessions.map(RecordsComparison.Swim.init)
+        let tests = allSessions.filter { $0.isTimeTrial == true }.map { ThresholdPace.Test(date: $0.date, distance: $0.distance, minutes: $0.duration) }
         let weeksInRange = snapshot.metrics.seasonWeeks.filter { $0.weekStart >= SeasonCalendar.weekStart(for: start) }
 
         LazyVStack(alignment: .leading, spacing: 28) {
@@ -88,6 +90,9 @@ struct StatisticsView: View {
             // 1. On track
             StatQuestion(id: "ontrack", title: "Am I on track?", takeaway: snapshot.projection.summary(goal: profile.goalDistance)) {
                 ChartCard { LongestSwimChart(swims: allSwims, phases: phaseSpecs, profile: profile, projection: snapshot.projection) }
+                ChartCard { RacePaceCard(result: RacePaceReadiness.compute(recordSwims, tests: tests,
+                                                                          minutesPerMile: profile.qualifyingMinutesPerMile,
+                                                                          raceYards: profile.eventDistanceYards)) }
             } more: {
                 ChartCard { MileProjectionChart(swims: swims, profile: profile) }
                 EnduranceProgressionSection(sessions: allSessions, enduranceTargets: enduranceTargets, phases: phaseSpecs)
@@ -104,6 +109,8 @@ struct StatisticsView: View {
                              needed: 3, have: swims.filter { $0.effort <= 6 && $0.avgPace != nil }.count)
                 HeartRateTrendCard(trend: HeartRateInsights.trend(swims: allSwims))
             } more: {
+                ChartCard { PaceCurveChart(points: PaceCurve.compute(recordSwims)) }
+                ChartCard { ThresholdPaceChart(series: ThresholdPace.series(tests)) }
                 ChartCard { PaceAtHeartRateChart(swims: swims) }
                 TakeawayCard(title: "Pace fade in your longest swim",
                              series: weekly(technique.compactMap { s in TechniqueAnalytics.paceFade(s).map { (s.date, $0) } }),
@@ -127,6 +134,11 @@ struct StatisticsView: View {
                 }
             } more: {
                 ChartCard { MonthlyBarsChart(months: months) }
+                ChartCard {
+                    SwimTimingCard(grid: SwimTiming.grid(allSessions.filter { $0.date >= (Calendar.current.date(byAdding: .month, value: -6, to: .now) ?? .now) }.map(\.date)),
+                                   reliability: SwimTiming.reliability(allWorkouts.filter { $0.scheduledDate >= (Calendar.current.date(byAdding: .month, value: -6, to: .now) ?? .now) }
+                                       .map { (date: $0.scheduledDate, done: $0.isCompleted) }))
+                }
                 ChartCard { ConsistencyCalendar(weeks: weeksInRange, swims: swims, profile: profile) }
                 ChartCard { WeeklyYardsChart(weeks: weeksInRange) }
                 ChartCard { SwimStrengthChart(weeks: weeksInRange, strength: StrengthStore.shared.sessions) }
@@ -171,8 +183,19 @@ struct StatisticsView: View {
             // 7. Records and totals (compares its own three windows; not affected by the range control)
             StatQuestion(id: "records", title: "Records and totals",
                          takeaway: "Last 4 weeks, this season and all time side by side. The range control above doesn't change this section.") {
-                RecordsComparisonCard(comparison: RecordsComparison.compute(swims: allSessions.map(RecordsComparison.Swim.init), profile: profile))
+                RecordsComparisonCard(comparison: RecordsComparison.compute(swims: recordSwims, profile: profile))
             } more: {
+                let analysed = allSessions.filter { $0.analysis != nil }.count
+                if analysed > 0 {
+                    NavigationLink {
+                        AnalysesHistoryView()
+                    } label: {
+                        Label("Coach analyses (\(analysed))", systemImage: "chart.bar.doc.horizontal")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .cardStyle()
+                    }
+                    .buttonStyle(.plain)
+                }
                 NavigationLink {
                     SessionHistoryView()
                 } label: {

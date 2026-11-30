@@ -105,6 +105,9 @@
 		B15E533E729BF929B085FAFE /* CoachTimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B05E533E729BF929B085FAFE /* CoachTimelineView.swift */; };
 		C0A8A54511BA6FB2B2C56A60 /* CoachTimelineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0254811371239505A721D44 /* CoachTimelineTests.swift */; };
 		B1C1E380B3F088504A9A9D23 /* CoachBackgroundTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0C1E380B3F088504A9A9D23 /* CoachBackgroundTransport.swift */; };
+		B16EF06BFD7FEB66AD83C02A /* StatsExtras.swift in Sources */ = {isa = PBXBuildFile; fileRef = B06EF06BFD7FEB66AD83C02A /* StatsExtras.swift */; };
+		B16EF508923FCAF74ABF87D7 /* StatsExtrasViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B06EF508923FCAF74ABF87D7 /* StatsExtrasViews.swift */; };
+		C05AAEBDCCBBB13ABB21F3B6 /* StatsExtrasTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FB303E8511AE61B0BD256F /* StatsExtrasTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -219,6 +222,9 @@
 		B05E533E729BF929B085FAFE /* CoachTimelineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachTimelineView.swift; sourceTree = "<group>"; };
 		C0254811371239505A721D44 /* CoachTimelineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachTimelineTests.swift; sourceTree = "<group>"; };
 		B0C1E380B3F088504A9A9D23 /* CoachBackgroundTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachBackgroundTransport.swift; sourceTree = "<group>"; };
+		B06EF06BFD7FEB66AD83C02A /* StatsExtras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsExtras.swift; sourceTree = "<group>"; };
+		B06EF508923FCAF74ABF87D7 /* StatsExtrasViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsExtrasViews.swift; sourceTree = "<group>"; };
+		C0FB303E8511AE61B0BD256F /* StatsExtrasTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsExtrasTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -282,6 +288,7 @@
 		A1B2C3D400000023 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				B06EF508923FCAF74ABF87D7 /* StatsExtrasViews.swift */,
 				B05E533E729BF929B085FAFE /* CoachTimelineView.swift */,
 				B07DC34C33AE54A32889DEAF /* MonthlyProgressViews.swift */,
 				B0A51195AE1C32D7FF946BE9 /* RecordsComparisonCard.swift */,
@@ -337,6 +344,7 @@
 		A1B2C3D400000026 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				B06EF06BFD7FEB66AD83C02A /* StatsExtras.swift */,
 				B0C1E380B3F088504A9A9D23 /* CoachBackgroundTransport.swift */,
 				B009DF282E60E7C30D648481 /* CoachContextFactory.swift */,
 				B09F74F9D230333121921EFF /* CoachConversation.swift */,
@@ -384,6 +392,7 @@
 		C0DB0F6F37EBEB6EA0948912 /* SwimTrackerTests */ = {
 			isa = PBXGroup;
 			children = (
+				C0FB303E8511AE61B0BD256F /* StatsExtrasTests.swift */,
 				C0254811371239505A721D44 /* CoachTimelineTests.swift */,
 				C0CE505C51FD5C60B9F38ACC /* PolishBuildTests.swift */,
 				C00DA56D451251DC9176C2D6 /* WatchWorkoutTests.swift */,
@@ -510,6 +519,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B16EF508923FCAF74ABF87D7 /* StatsExtrasViews.swift in Sources */,
+				B16EF06BFD7FEB66AD83C02A /* StatsExtras.swift in Sources */,
 				B1C1E380B3F088504A9A9D23 /* CoachBackgroundTransport.swift in Sources */,
 				B15E533E729BF929B085FAFE /* CoachTimelineView.swift in Sources */,
 				B109DF282E60E7C30D648481 /* CoachContextFactory.swift in Sources */,
@@ -591,6 +602,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C05AAEBDCCBBB13ABB21F3B6 /* StatsExtrasTests.swift in Sources */,
 				C0A8A54511BA6FB2B2C56A60 /* CoachTimelineTests.swift in Sources */,
 				C02FCC50067B2ABE45AE53B8 /* PolishBuildTests.swift in Sources */,
 				C0B21ABB9A7EB6344C20F697 /* WatchWorkoutTests.swift in Sources */,

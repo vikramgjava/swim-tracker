@@ -1,5 +1,11 @@
 # App gallery
 
+## Statistics extras (Nov 30)
+
+| On track: race pace | Fitter | Consistent | Records |
+|---|---|---|---|
+| <img src="screenshots/extras/L-dark-stats-ontrack.jpg" width="200"> | <img src="screenshots/extras/L-dark-stats-fitter.jpg" width="200"> | <img src="screenshots/extras/L-dark-stats-consistent.jpg" width="200"> | <img src="screenshots/extras/L-dark-stats-records.jpg" width="200"> |
+
 ## Coach timeline (build 3.2 (202611300657))
 
 | Today and history (top) | Latest answer (dark) | Latest answer (light) |

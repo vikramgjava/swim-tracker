@@ -46,6 +46,24 @@ enum WeekPlanner {
         return days.reversed().first { !afterHeavy.contains($0) } ?? days.last
     }
 
+    /// Adds pace targets from the latest test to the main sets (steady: threshold + 5 s/100, long: + 12 s/100).
+    static func withPaceTargets(_ swims: [PlannedSwim], threshold: Double?) -> [PlannedSwim] {
+        guard let threshold else { return swims }
+        let t = ThresholdPace.targets(threshold: threshold)
+        return swims.map { swim in
+            var s = swim
+            guard swim.kind != .technique, !swim.title.hasPrefix(testPrefix) else { return s }
+            let pace = swim.kind == .long ? t.long : t.steady
+            s.sets = swim.sets.map { set in
+                guard set.type == "Main" else { return set }
+                var x = set
+                x.cue += " Aim for about \(formatPace(pace / 60))/100 (from your last test)."
+                return x
+            }
+            return s
+        }
+    }
+
     static func round(_ yards: Double, to pool: Int) -> Int {
         let p = Double(max(pool, 1))
         return max(Int((yards / p).rounded()) * Int(p), Int(p))
@@ -235,7 +253,8 @@ enum WeekPlanner {
     @MainActor
     @discardableResult
     static func generate(in context: ModelContext, profile: AthleteProfile, phases: [PhaseSpec], metrics: TrainingMetrics,
-                         currentLevel: Double?, today: Date = .now, previousBest: Double? = nil) throws -> [Workout] {
+                         currentLevel: Double?, today: Date = .now, previousBest: Double? = nil,
+                         thresholdSecondsPer100: Double? = nil) throws -> [Workout] {
         let cal = Calendar.current
         let start = cal.startOfDay(for: today)
         let builtin = WorkoutSource.builtin.rawValue
@@ -251,8 +270,8 @@ enum WeekPlanner {
         for w in existing where w.source == builtin && !w.isCompleted { context.delete(w) }
 
         let phase = SeasonPlanner.currentPhase(in: phases, on: today)?.kind ?? .rebuild
-        let planned = plan(profile: profile, phase: phase, metrics: metrics, currentLevel: currentLevel, today: today, skipDays: busy,
-                           previousBest: previousBest)
+        let planned = withPaceTargets(plan(profile: profile, phase: phase, metrics: metrics, currentLevel: currentLevel, today: today,
+                                           skipDays: busy, previousBest: previousBest), threshold: thresholdSecondsPer100)
         var inserted: [Workout] = []
         for p in planned {
             let sets = p.sets.map { WorkoutSet(type: $0.type, reps: $0.reps, distance: $0.distance, rest: $0.rest, instructions: $0.cue) }
