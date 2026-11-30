@@ -1,6 +1,6 @@
 # Overnight build notes (Nov 29–30, 2026)
 
-Branch: `season-plan-and-coach` (local only, not pushed). `main` is untouched.
+Branch: `season-plan-and-coach` (local, not pushed). `main` is untouched.
 VJ's uncommitted `MARKETING_VERSION 1.0 → 3.0` edit in project.pbxproj and the xcuserstate file are left
 in the working tree and kept out of every commit (commits use HEAD's pbxproj plus only the new file entries).
 
@@ -8,23 +8,69 @@ in the working tree and kept out of every commit (commits use HEAD's pbxproj plu
 
 | Stage | Status |
 |---|---|
-| A. Plan and coach | Done (commit 81fcaef), unit tests added (f207f40) |
-| B. Consistency | In progress |
-| C. Native feel | Not started |
-| D. Open water | Not started |
-| E. iCloud | Not started |
+| A. Plan and coach | Done |
+| B. Consistency | Done (background delivery skipped, see below) |
+| C. Native feel | Done |
+| D. Open water | Done (needs a real device to verify) |
+| E. iCloud | Skipped on purpose (see below) |
+| Statistics charts | Done: 9 new charts |
+| Onboarding (exploratory) | Done |
+| TestFlight | Uploaded 3.2 (202611300004) at 00:06 PT from commit dc83e2e, internal testing only |
+
+## Verified
+- `xcodebuild build` (simulator) succeeds after every commit.
+- 29 unit tests pass (`xcodebuild test`, iPhone 18 Pro simulator, iOS 27.2): plan generation, week numbering,
+  kept weeks, missed-week rules, workout parsing and distance totals, choices block, old analysis decoding,
+  profile decoding, Keychain migration, chart rendering with and without data, coach tools and prompt content.
+- Upgrade over existing data: an old-schema store (40 swims, analyses, a chat message, an endurance target, a
+  workout) created with the main-branch models opened in the new app with nothing lost; new columns and the
+  season plan were added.
+- Real upgrade path (00:10 PT): built the main-branch app (806fd73) from a worktree, installed it on a
+  simulator, let it create its store and set its meters→yards flag, filled the store with 40 swims (8 with
+  analyses), a chat message, a workout and an endurance target, and put an API key in its UserDefaults. Then
+  installed the new build (dc83e2e, the TestFlight commit) over it. Result: all 40 swims (63,400 yd total,
+  unchanged, so no second yards conversion), 8 analyses, the chat message, workout and endurance target were
+  still there; no migration error; the yards flag stayed set; the key moved to the Keychain and left
+  UserDefaults; the 5 season phases were added. Onboarding showed on first launch.
+- API key migration: a key in the app's UserDefaults moved to the Keychain and was removed from UserDefaults
+  (signed simulator build; unsigned builds cannot use the Keychain).
+- Screens walked in the simulator in light, dark and accessibility-large text with demo data.
+
+## Not verified (needs VJ's phone)
+- Apple Health: auto import, effort score, pool/open water flag, water temperature, routes, strength workouts.
+- Live coach replies (no API key on this Mac; nothing was sent to the Anthropic API).
+- Notifications firing at the scheduled time.
+
+## Judgment calls
+- Profile is a Codable struct in UserDefaults (`athleteProfile.v1`). Season phases and coach notes are new
+  SwiftData entities (additive). New SwimSession fields are optional (stopReason, isOpenWater,
+  waterTemperatureF, locationName).
+- Event defaults: Alcatraz Sharkfest, Sept 25 2027, 1.5 mi, cut-off 40 min/mile — placeholders from unverified
+  research, editable and labelled "confirm". Goal 3,200 yd continuous by Aug 28 2027.
+- "Current longest continuous" = best swim since the season start; the Settings estimate (350 yd) is used until
+  the first swim of the season. Last season's swims stay in history but don't count toward this season.
+- Coach endurance targets saved before the season start are ignored (last season's).
+- Season starts the week onboarding is completed; week 0 is that Sunday-starting week.
+- Pool unit setting goes to the coach; the app still stores and shows yards.
+- Default model id `claude-sonnet-5-5` (Settings → Coach).
+- OPTIONS_START/END markers replaced by an `offer_choices` tool; choices are still stored in that format inside
+  the message text so old messages render.
+- Workouts: ISO dates; totals computed from sets; ~25-minute short version stored in notes under a fixed prefix.
+- Accepting new workouts replaces only future undone workouts; missed past ones are kept for planned-vs-done.
+- Mile projection = pace of the week's longest continuous swim × 17.6 × 1.06 (rough; currents dominate).
+- TestFlight build used MARKETING_VERSION=3.2 and a timestamp build number on the command line, because earlier
+  uploads were 3.1 and the working tree says 3.0. No project file was changed for this.
+
+## Skipped and why
+- HealthKit background delivery: needs a new entitlement and provisioning change; import runs on open/foreground.
+- iCloud/CloudKit: `EnduranceTarget.weekNumber` is `@Attribute(.unique)`, which CloudKit does not allow, and an
+  iCloud container must be created in the developer account. Doing it means a schema change plus account setup.
+  Steps: remove the unique attribute (dedupe in code), make all attributes optional/defaulted, add the iCloud
+  capability with a container in Xcode, then `ModelConfiguration(cloudKitDatabase: .automatic)`.
+- Home screen widget: needs a new App ID / app group registered in the developer account.
 
 ## How to resume
 - Build: `xcodebuild -project SwimTracker/SwimTracker.xcodeproj -scheme SwimTracker -destination 'generic/platform=iOS Simulator' build CODE_SIGNING_ALLOWED=NO`
 - Tests: `xcodebuild test -project SwimTracker/SwimTracker.xcodeproj -scheme SwimTracker -destination 'platform=iOS Simulator,name=iPhone 18 Pro'`
-- New Swift files must be added to project.pbxproj (the project uses classic file references, not synced folders).
-
-## Judgment calls
-- Profile is a Codable struct stored as JSON in UserDefaults (`athleteProfile.v1`), not SwiftData, so services can read it without a model context. Season phases and coach notes are new SwiftData entities (additive; existing data untouched).
-- "Current longest continuous" = best swim since the season start; the Settings estimate (default 350 yd) is used until the first swim of the season is logged. Last season's 3,000+ yd swims no longer count toward this season's progress ring.
-- Coach endurance targets saved before the season start are treated as last season's and ignored (filter on `setDate`).
-- Week 0 = the Sunday-starting week containing the training start date (default: the week the app is first opened after this update).
-- Pool unit setting (yards/meters) is passed to the coach; the app itself still stores and shows yards.
-- Default model id `claude-sonnet-5-5` (editable in Settings → Coach).
-- OPTIONS_START/END text markers replaced by an `offer_choices` tool. The app still stores the choices in that marker format inside the message text so older messages keep rendering.
-- Workouts tool: dates are ISO strings; `total_distance` is ignored and computed from sets; the short (~25 min) version is stored in the workout notes under a fixed prefix (no schema change).
+- Demo data for screenshots (Debug only): launch with `-seedDemoData` (and env `START_TAB=statistics` etc.).
+- New Swift files must be added to project.pbxproj (classic file references).
