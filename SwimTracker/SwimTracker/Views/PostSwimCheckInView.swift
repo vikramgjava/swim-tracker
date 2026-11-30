@@ -5,7 +5,7 @@ import SwiftData
 struct StopReasonPicker: View {
     @Binding var selection: Set<StopReason>
 
-    private let columns = [GridItem(.adaptive(minimum: 96), spacing: 8)]
+    private let columns = [GridItem(.adaptive(minimum: 124), spacing: 8)]
 
     var body: some View {
         LazyVGrid(columns: columns, alignment: .leading, spacing: 8) {
@@ -20,8 +20,7 @@ struct StopReasonPicker: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                         .padding(.horizontal, 10)
-                        .padding(.vertical, 8)
-                        .frame(maxWidth: .infinity)
+                        .frame(maxWidth: .infinity, minHeight: 40)
                         .background(isOn ? Color.accentColor : Color(.tertiarySystemFill), in: Capsule())
                         .foregroundStyle(isOn ? Color.white : Color.primary)
                 }

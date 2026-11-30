@@ -180,6 +180,8 @@ struct WorkoutDetailView: View {
     @State private var showLog = false
     @State private var showQuickDone = false
     @State private var quickMinutes = 30
+    @State private var doneDate = Date.now
+    @State private var doneEffort = 5
     @State private var saveError: String?
 
     var body: some View {
@@ -240,6 +242,10 @@ struct WorkoutDetailView: View {
                         .buttonStyle(.borderedProminent)
                         Button {
                             quickMinutes = WorkoutPurpose.estimatedMinutes(workout)
+                            // A past workout defaults to its own day; today's or a future one to now.
+                            doneDate = workout.scheduledDate < Calendar.current.startOfDay(for: .now)
+                                ? (Calendar.current.date(bySettingHour: 18, minute: 0, second: 0, of: workout.scheduledDate) ?? .now) : .now
+                            doneEffort = Int(workout.effortLevel.compactMap(\.wholeNumberValue).first ?? 5)
                             showQuickDone = true
                         } label: {
                             Label("Mark Done as Planned", systemImage: "checkmark.circle")
@@ -264,11 +270,27 @@ struct WorkoutDetailView: View {
         .sheet(isPresented: $showLog) {
             LogSwimView(plannedWorkout: workout)
         }
-        .alert("Mark as done?", isPresented: $showQuickDone) {
-            Button("Mark Done") { markDone() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Logs \(workout.actualTotalDistance.formatted()) yd in about \(quickMinutes) minutes for today. Use Log This Swim to enter exact numbers.")
+        .sheet(isPresented: $showQuickDone) {
+            NavigationStack {
+                Form {
+                    Section {
+                        DatePicker("When", selection: $doneDate, in: ...Date.now, displayedComponents: [.date, .hourAndMinute])
+                        NumberRow(title: "Time", value: $quickMinutes, unit: "min", step: 5, range: 1...600)
+                        Stepper(value: $doneEffort, in: 1...10) {
+                            LabeledContent("How hard did it feel?", value: "\(doneEffort)/10")
+                        }
+                    } footer: {
+                        Text("Logs \(workout.actualTotalDistance.formatted()) yd as planned. Use Log This Swim to enter different distances or what made you stop.")
+                    }
+                }
+                .navigationTitle("Mark Done")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { showQuickDone = false } }
+                    ToolbarItem(placement: .confirmationAction) { Button("Done") { markDone(); showQuickDone = false } }
+                }
+            }
+            .presentationDetents([.medium, .large])
         }
         .alert("Couldn't Save", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
             Button("OK", role: .cancel) {}
@@ -285,17 +307,15 @@ struct WorkoutDetailView: View {
             Text(text)
                 .font(.body)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding()
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .cardStyle()
     }
 
     private func markDone() {
-        let now = Date.now
+        let now = doneDate
         workout.isCompleted = true
         workout.completedDate = now
         let session = SwimSession(date: now, distance: Double(workout.actualTotalDistance), duration: Double(quickMinutes),
-                                  notes: "\(workout.title) (marked done)", difficulty: 5, workoutId: workout.id.uuidString)
+                                  notes: "\(workout.title) (marked done)", difficulty: doneEffort, workoutId: workout.id.uuidString)
         modelContext.insert(session)
         do {
             try modelContext.save()
@@ -321,6 +341,7 @@ struct SetBlock: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(set.reps > 1 ? "\(set.reps) × \(set.distance) yd" : "\(set.distance) yd")
                     .font(.title2.weight(.bold).monospacedDigit())
+                    .fontDesign(.rounded)
                 if set.rest > 0 && set.reps > 1 {
                     Text("\(set.rest) s rest between")
                         .font(.headline)
@@ -390,9 +411,7 @@ struct NextSwimCard: View {
                     .buttonStyle(.borderedProminent)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding()
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .cardStyle()
     }
 
     private func dayLabel(_ d: Date) -> String {

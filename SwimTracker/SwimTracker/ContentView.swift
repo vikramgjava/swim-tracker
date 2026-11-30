@@ -11,6 +11,7 @@ struct ContentView: View {
     @State private var importer = AutoImportService.shared
     @State private var checkInSession: SwimSession?
     @AppStorage(OnboardingView.doneKey) private var didOnboard = false
+    @AppStorage(AppAppearance.key) private var appearance = AppAppearance.dark.rawValue
     #if DEBUG
     @State private var debugScreen: DebugScreen?
     #endif
@@ -33,6 +34,7 @@ struct ContentView: View {
                 .tabItem { Label("Coach", systemImage: "bubble.left.and.bubble.right.fill") }
                 .tag(AppTab.coach)
         }
+        .preferredColorScheme(AppAppearance(rawValue: appearance)?.colorScheme)
         .task {
             UnitMigration.migrateIfNeeded(modelContext: modelContext)
             SeasonPlanStore.ensurePlan(modelContext, profile: ProfileStore.shared.profile)

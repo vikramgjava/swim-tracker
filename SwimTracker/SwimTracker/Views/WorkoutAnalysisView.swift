@@ -110,7 +110,7 @@ struct WorkoutAnalysisView: View {
         .padding()
         .frame(maxWidth: .infinity)
         .background(Color(.secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     // MARK: - Plan
@@ -185,7 +185,7 @@ struct WorkoutAnalysisView: View {
         .padding(.vertical, 12)
         .padding(.horizontal, 4)
         .background(Color(.secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     // MARK: - Insights
@@ -210,7 +210,7 @@ struct WorkoutAnalysisView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
         .background(Color(.secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     // MARK: - Recommendation
@@ -227,7 +227,7 @@ struct WorkoutAnalysisView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
         .background(.orange.opacity(0.1))
-        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     // MARK: - Trend Helpers

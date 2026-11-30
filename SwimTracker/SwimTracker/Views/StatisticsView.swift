@@ -51,7 +51,12 @@ struct StatisticsView: View {
     private var content: some View {
         let phaseSpecs = phases.map(\.snapshot)
         let allSwims = ChartSwim.build(from: allSessions)
-        let start = range.start(profile: profile, earliest: allSessions.first?.date)
+        let seasonSwimCount = allSessions.filter { $0.date >= profile.seasonStart }.count
+        // A new season with almost no swims would empty every chart: fall back to the last 12 months and say so.
+        let seasonFallback = range == .season && seasonSwimCount < 3 && allSessions.count > seasonSwimCount
+        let start = seasonFallback
+            ? (Calendar.current.date(byAdding: .month, value: -12, to: .now) ?? profile.seasonStart)
+            : range.start(profile: profile, earliest: allSessions.first?.date)
         let swims = allSwims.filter { $0.date >= start }
         let rangeSessions = allSessions.filter { $0.date >= start }
         let snapshot = ProgressSnapshot.make(sessions: allSessions.map(SessionPoint.init), workouts: allWorkouts.map(WorkoutPoint.init),
@@ -70,6 +75,12 @@ struct StatisticsView: View {
                     ForEach(StatsRange.allCases) { Text($0.rawValue).tag($0.rawValue) }
                 }
                 .pickerStyle(.segmented)
+                if seasonFallback {
+                    Label("This season (from \(profile.seasonStart.formatted(.dateTime.month(.abbreviated).day()))) has \(seasonSwimCount) swim\(seasonSwimCount == 1 ? "" : "s"), so these sections show the last 12 months. Change the season start in Settings → Pool Goal.",
+                          systemImage: "info.circle")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
                 WhatChangedStrip(movers: StatsInsights.movers(swims: allSwims))
             }
             .padding(.horizontal)
@@ -91,6 +102,7 @@ struct StatisticsView: View {
                              headline: { "\(formatPace($0)) per 100 yd at easy effort" },
                              action: "Faster at the same easy effort is the clearest sign of fitness.",
                              needed: 3, have: swims.filter { $0.effort <= 6 && $0.avgPace != nil }.count)
+                HeartRateTrendCard(trend: HeartRateInsights.trend(swims: allSwims))
             } more: {
                 ChartCard { PaceAtHeartRateChart(swims: swims) }
                 TakeawayCard(title: "Pace fade in your longest swim",
@@ -103,9 +115,19 @@ struct StatisticsView: View {
             }
 
             // 3. Consistent
+            let monthSwims = allSessions.map { MonthlyProgress.Swim(date: $0.date, yards: $0.distance, longest: $0.longestContinuousDistance, minutes: $0.duration) }
+            let months = MonthlyProgress.months(monthSwims)
             StatQuestion(id: "consistent", title: "Am I consistent?", takeaway: StatsInsights.consistencyTakeaway(metrics: snapshot.metrics)) {
-                ChartCard { ConsistencyCalendar(weeks: weeksInRange, swims: swims, profile: profile) }
+                ChartCard { WeekVsWeekCard(swims: monthSwims) }
+                MonthlyProgressCard(months: months, swims: monthSwims)
+                ChartCard {
+                    SwimCalendarGrid(weeks: SwimGrid.weeks(monthSwims, keptRule: { week in
+                        week.filter { $0.minutes >= Double(profile.minimumSwimMinutes) }.count >= profile.minimumWeekSwims
+                    }), sessions: allSessions)
+                }
             } more: {
+                ChartCard { MonthlyBarsChart(months: months) }
+                ChartCard { ConsistencyCalendar(weeks: weeksInRange, swims: swims, profile: profile) }
                 ChartCard { WeeklyYardsChart(weeks: weeksInRange) }
                 ChartCard { SwimStrengthChart(weeks: weeksInRange, strength: StrengthStore.shared.sessions) }
             }
@@ -146,20 +168,16 @@ struct StatisticsView: View {
                 } more: { EmptyView() }
             }
 
-            // 7. Records and totals
-            StatQuestion(id: "records", title: "Records and totals", takeaway: totalsLine(season: allSwims.filter { $0.date >= profile.seasonStart }, all: allSwims)) {
-                RecordsCard(records: PersonalRecords.compute(swims: allSessions.map { s in
-                    PersonalRecords.Swim(date: s.date, distance: s.distance, minutes: s.duration, longest: s.longestContinuousDistance,
-                                         setPaces: (s.detailedData?.sets ?? []).map { (distance: $0.totalDistance, seconds: $0.totalDuration) })
-                }, weeks: snapshot.metrics.seasonWeeks))
+            // 7. Records and totals (compares its own three windows; not affected by the range control)
+            StatQuestion(id: "records", title: "Records and totals",
+                         takeaway: "Last 4 weeks, this season and all time side by side. The range control above doesn't change this section.") {
+                RecordsComparisonCard(comparison: RecordsComparison.compute(swims: allSessions.map(RecordsComparison.Swim.init), profile: profile))
             } more: {
                 NavigationLink {
                     SessionHistoryView()
                 } label: {
                     Label("All \(allSessions.count) swims", systemImage: "list.bullet")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding()
-                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .cardStyle()
                 }
                 .buttonStyle(.plain)
             }
@@ -169,11 +187,6 @@ struct StatisticsView: View {
                 .foregroundStyle(.secondary)
                 .padding(.horizontal)
         }
-    }
-
-    private func totalsLine(season: [ChartSwim], all: [ChartSwim]) -> String {
-        let s = StatsInsights.totals(season), a = StatsInsights.totals(all)
-        return "This season: \(s.swims) swims, \(s.yards.formatted()) yd, \(s.hours.formatted()) h. All time: \(a.swims) swims, \(a.yards.formatted()) yd."
     }
 }
 
@@ -200,13 +213,26 @@ struct StatQuestion<Primary: View, More: View>: View {
             }
             primary
             if !(More.self == EmptyView.self) {
-                DisclosureGroup(isExpanded: $expanded) {
+                if expanded {
                     VStack(spacing: 12) { more }
-                        .padding(.top, 8)
-                } label: {
-                    Text(expanded ? "Less" : "More")
-                        .font(.subheadline.weight(.semibold))
+                        .transition(.opacity.combined(with: .move(edge: .top)))
                 }
+                Button {
+                    withAnimation(.snappy) { expanded.toggle() }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(expanded ? "Fewer charts" : "More charts")
+                        Image(systemName: "chevron.down")
+                            .rotationEffect(.degrees(expanded ? 180 : 0))
+                            .imageScale(.small)
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.accentColor)
+                .accessibilityHint(expanded ? "Hides the extra charts" : "Shows the extra charts for this question")
             }
         }
         .padding(.horizontal)
@@ -220,9 +246,7 @@ struct ChartCard<Content: View>: View {
 
     var body: some View {
         content
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding()
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .cardStyle()
     }
 }
 
@@ -241,7 +265,7 @@ struct WhatChangedStrip: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)
-                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: Design.innerRadius, style: .continuous))
             } else {
                 HStack(spacing: 8) {
                     ForEach(movers) { m in
@@ -249,21 +273,23 @@ struct WhatChangedStrip: View {
                             Text(m.title)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
-                                .lineLimit(2)
+                                .lineLimit(2, reservesSpace: true)
                                 .minimumScaleFactor(0.8)
                             Text(m.text(m.current))
-                                .font(.headline.monospacedDigit())
+                                .font(.headline)
+                                .fontDesign(.rounded)
+                                .monospacedDigit()
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.6)
                             Label(m.deltaText, systemImage: m.delta > 0 ? "arrow.up.right" : "arrow.down.right")
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(m.isImprovement ? .green : .orange)
+                                .foregroundStyle(m.isImprovement ? Color.good : Color.behind)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.7)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(10)
-                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                        .padding(12)
+                        .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: Design.innerRadius, style: .continuous))
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel("\(m.title): \(m.text(m.current)), \(m.isImprovement ? "better" : "worse") by \(m.deltaText)")
                     }
@@ -293,9 +319,7 @@ struct SectionCard<Content: View>: View {
 
             content
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding()
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .cardStyle()
     }
 }
 

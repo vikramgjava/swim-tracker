@@ -194,8 +194,7 @@ struct WatchSendSection: View {
                     .foregroundStyle(.orange)
             }
         }
-        .padding()
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .cardStyle()
         .workoutPreview(spec.plan, isPresented: $showPreview)
     }
 }

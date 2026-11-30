@@ -18,6 +18,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                appearanceSection
                 eventSection
                 goalSection
                 weekSection
@@ -80,6 +81,18 @@ struct SettingsView: View {
     }
 
     // MARK: - Sections
+
+    @AppStorage(AppAppearance.key) private var appearance = AppAppearance.dark.rawValue
+
+    private var appearanceSection: some View {
+        Section("Appearance") {
+            Picker("Appearance", selection: $appearance) {
+                ForEach(AppAppearance.allCases) { Text($0.title).tag($0.rawValue) }
+            }
+            .pickerStyle(.segmented)
+            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+        }
+    }
 
     private var eventSection: some View {
         Section {

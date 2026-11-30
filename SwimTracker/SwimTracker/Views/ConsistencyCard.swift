@@ -51,8 +51,7 @@ struct ConsistencyCard: View {
                 adviceBanner
             }
         }
-        .padding()
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .cardStyle()
     }
 
     private var isKept: Bool { week?.kept ?? false }

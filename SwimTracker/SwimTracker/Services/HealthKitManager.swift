@@ -178,7 +178,8 @@ class HealthKitManager {
                 longestContinuousDistance: totalDist,
                 averagePace: pace,
                 averageHeartRate: avgHR,
-                maxHeartRate: maxHR
+                maxHeartRate: maxHR,
+                heartRateSampleCount: hrSamples.count
             )
         }
 
@@ -278,7 +279,8 @@ class HealthKitManager {
             averageSWOLF: avgSWOLF,
             averagePace: avgPace,
             averageHeartRate: avgHR,
-            maxHeartRate: maxHR
+            maxHeartRate: maxHR,
+            heartRateSampleCount: hrSamples.count
         )
     }
 

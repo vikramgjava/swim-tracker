@@ -197,6 +197,7 @@ enum PersonalRecords {
         var minutes: Double
         var longest: Double
         var setPaces: [(distance: Double, seconds: Double)] // continuous sets
+        var laps: [[BestEfforts.Lap]]? = nil              // lengths per set, when the Watch recorded them
     }
 
     static func compute(swims: [Swim], weeks: [WeekRecord]) -> [PersonalRecord] {
@@ -207,9 +208,9 @@ enum PersonalRecords {
         func fastest(over distance: Double, label: String) {
             var bestPace: (pace: Double, date: Date)?
             for s in swims {
-                for set in s.setPaces where set.distance >= distance && set.seconds > 0 {
-                    let pace = set.seconds / (set.distance / 100)
-                    if bestPace == nil || pace < bestPace!.pace { bestPace = (pace, s.date) }
+                let sets = s.laps ?? s.setPaces.map { [BestEfforts.Lap(distance: $0.distance, seconds: $0.seconds)] }
+                if let pace = BestEfforts.bestPace(sets: sets, over: distance), bestPace == nil || pace < bestPace!.pace {
+                    bestPace = (pace, s.date)
                 }
             }
             if let bestPace {

@@ -134,31 +134,36 @@ struct BayConditionsCard: View {
 
     var body: some View {
         let profile = ProfileStore.shared.profile
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Label("Bay conditions", systemImage: "water.waves")
-                    .font(.headline)
-                Spacer()
+        VStack(alignment: .leading, spacing: 12) {
+            CardHeader(title: "Bay Conditions", systemImage: "water.waves") {
                 if store.isLoading { ProgressView().controlSize(.small) }
             }
             if let c = store.conditions {
                 if let temp = c.waterTempF {
-                    LabeledContent("Water (\(stationName(profile.waterTempStation, NOAA.temperatureStations)))",
-                                   value: "\(Int(temp.rounded()))°F")
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("Water, \(stationName(profile.waterTempStation, NOAA.temperatureStations))")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text("\(Int(temp.rounded()))°F")
+                            .font(.title2.weight(.semibold))
+                            .fontDesign(.rounded)
+                            .monospacedDigit()
+                    }
                 }
                 let cal = Calendar.current
                 let tides = c.tides.filter { cal.isDate($0.time, inSameDayAs: day) }
                 if !tides.isEmpty {
-                    Text("Tides: " + tides.map { "\($0.isHigh ? "High" : "Low") \($0.time.formatted(date: .omitted, time: .shortened)) (\(String(format: "%.1f", $0.feet)) ft)" }.joined(separator: " · "))
-                        .font(.subheadline)
+                    eventGrid(title: "Tides, San Francisco", rows: tides.map { t in
+                        (t.time, t.isHigh ? "High" : "Low", String(format: "%.1f ft", t.feet), t.isHigh ? "arrow.up" : "arrow.down")
+                    })
                 }
                 let currents = c.currents.filter { cal.isDate($0.time, inSameDayAs: day) }
                 if !currents.isEmpty {
-                    Text("Golden Gate current: " + currents.map { cur in
-                        cur.kind == "slack" ? "slack \(cur.time.formatted(date: .omitted, time: .shortened))"
-                            : "\(cur.kind) \(String(format: "%.1f", abs(cur.knots))) kt \(cur.time.formatted(date: .omitted, time: .shortened))"
-                    }.joined(separator: " · "))
-                    .font(.subheadline)
+                    eventGrid(title: "Golden Gate current", rows: currents.map { cur in
+                        (cur.time, cur.kind.capitalized, cur.kind == "slack" ? "" : String(format: "%.1f kt", abs(cur.knots)),
+                         cur.kind == "slack" ? "pause" : (cur.kind == "flood" ? "arrow.right" : "arrow.left"))
+                    })
                 }
                 Text("NOAA predictions, updated \(c.fetchedAt.formatted(.relative(presentation: .named))). Information only, not a safety clearance. Never swim open water alone; follow your group's or the event's guidance.")
                     .font(.caption)
@@ -169,9 +174,31 @@ struct BayConditionsCard: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .padding()
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .cardStyle()
         .task { await store.refresh(profile: profile) }
+    }
+
+    private func eventGrid(title: String, rows: [(Date, String, String, String)]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
+                ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
+                    GridRow {
+                        Text(r.0.formatted(date: .omitted, time: .shortened))
+                            .monospacedDigit()
+                            .gridColumnAlignment(.trailing)
+                        Label(r.1, systemImage: r.3)
+                        Text(r.2)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                    .font(.subheadline)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private func stationName(_ id: String, _ list: [NOAAStation]) -> String {

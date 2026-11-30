@@ -72,9 +72,9 @@ struct WorkoutCardView: View {
                 }
             }
             .padding()
-            .background(Color.blue.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+            .background(Color.blue.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 12)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .strokeBorder(Color.blue.opacity(0.2), lineWidth: 1)
             )
         }
@@ -99,9 +99,9 @@ struct WorkoutCardView: View {
             Spacer()
         }
         .padding()
-        .background(Color.green.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+        .background(Color.green.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 12)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(Color.green.opacity(0.2), lineWidth: 1)
         )
         .padding(.horizontal)
@@ -120,7 +120,7 @@ struct WorkoutCardView: View {
             Spacer()
         }
         .padding()
-        .background(Color(.systemGray6), in: RoundedRectangle(cornerRadius: 12))
+        .background(Color(.systemGray6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .padding(.horizontal)
     }
 }

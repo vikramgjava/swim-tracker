@@ -35,6 +35,7 @@ struct WorkoutDetailedData: Codable {
     var averagePace: Double?        // minutes per 100 yards
     var averageHeartRate: Int?
     var maxHeartRate: Int?
+    var heartRateSampleCount: Int? = nil // wrist readings during the swim; nil for data imported before Dec 2026
 
     /// Computed longest continuous distance: uses stored value, or derives from sets, or falls back to totalDistance
     var effectiveLongestContinuousDistance: Double {

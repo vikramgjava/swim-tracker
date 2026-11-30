@@ -75,7 +75,8 @@ struct CoachHomeView: View {
     private func weeklyRecap(_ snap: ProgressSnapshot) -> WeeklyRecap? {
         let records = PersonalRecords.compute(swims: sessions.map { s in
             PersonalRecords.Swim(date: s.date, distance: s.distance, minutes: s.duration, longest: s.longestContinuousDistance,
-                                 setPaces: (s.detailedData?.sets ?? []).map { (distance: $0.totalDistance, seconds: $0.totalDuration) })
+                                 setPaces: (s.detailedData?.sets ?? []).map { (distance: $0.totalDistance, seconds: $0.totalDuration) },
+                                 laps: RecordsComparison.Swim(s).sets)
         }, weeks: snap.metrics.seasonWeeks)
         let nextWeekStart = Calendar.current.date(byAdding: .day, value: 7, to: SeasonCalendar.weekStart(for: .now)) ?? .now
         let nextWeekEnd = Calendar.current.date(byAdding: .day, value: 7, to: nextWeekStart) ?? nextWeekStart
@@ -126,8 +127,7 @@ struct CoachHomeView: View {
             }
             Spacer(minLength: 0)
         }
-        .padding()
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .cardStyle()
         .accessibilityElement(children: .combine)
     }
 
@@ -148,8 +148,7 @@ struct CoachHomeView: View {
                 }
             }
         }
-        .padding()
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .cardStyle()
     }
 
     private var askBar: some View {
@@ -242,8 +241,7 @@ struct LastSwimReviewCard: View {
             row("wrench.adjustable", .orange, lines.fix)
             row("arrow.right.circle.fill", .accentColor, lines.next)
         }
-        .padding()
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .cardStyle()
     }
 
     private func row(_ icon: String, _ tint: Color, _ text: String) -> some View {
@@ -539,9 +537,7 @@ struct WeeklyRecapCard: View {
                     .lineLimit(2)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding()
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .cardStyle()
         .accessibilityElement(children: .combine)
     }
 }

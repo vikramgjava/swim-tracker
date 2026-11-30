@@ -119,7 +119,7 @@ final class WeekPlannerTests: XCTestCase {
         XCTAssertEqual(weekdays, [2, 4, 7]) // Mon, Wed, Sat
         let long = plan.first { $0.kind == .long }!
         XCTAssertEqual(cal.component(.weekday, from: long.date), 7)
-        XCTAssertEqual(long.sets.first { $0.type == "Main" }!.distance, 250) // 70% of 350, rounded to 25
+        XCTAssertEqual(long.sets.first { $0.type == "Main" }!.distance, 350) // week one = the stated level
         XCTAssertTrue(plan.allSatisfy { $0.totalDistance % 25 == 0 && $0.totalDistance > 0 && !$0.shortVersion.isEmpty })
         XCTAssertTrue(plan.contains { $0.kind == .technique })
     }

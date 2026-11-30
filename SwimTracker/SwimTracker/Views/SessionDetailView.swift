@@ -195,38 +195,10 @@ struct SessionDetailView: View {
                 } else {
                     LabeledContent("Avg Pace") { Text("N/A").foregroundStyle(.secondary) }
                 }
+            }
 
-                if let hr = data.averageHeartRate {
-                    LabeledContent("Avg HR") {
-                        HStack(spacing: 4) {
-                            Circle()
-                                .fill(hrZoneColor(hr))
-                                .frame(width: 8, height: 8)
-                            Text("\(hr) bpm")
-                            Text("(\(hrZoneLabel(hr)))")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                } else {
-                    LabeledContent("Avg HR") { Text("N/A").foregroundStyle(.secondary) }
-                }
-
-                if let maxHR = data.maxHeartRate {
-                    LabeledContent("Max HR") {
-                        HStack(spacing: 4) {
-                            Circle()
-                                .fill(hrZoneColor(maxHR))
-                                .frame(width: 8, height: 8)
-                            Text("\(maxHR) bpm")
-                            Text("(\(hrZoneLabel(maxHR)))")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                } else {
-                    LabeledContent("Max HR") { Text("N/A").foregroundStyle(.secondary) }
-                }
+            if let hr = HeartRateSummary.from(data) {
+                HeartRateSection(summary: hr)
             }
 
             // AI Analysis button
@@ -372,7 +344,7 @@ struct SessionDetailView: View {
                                         .foregroundStyle(swolfColor(Int(swolf)))
                                 }
                                 if let pace = set.averagePace {
-                                    Text("\(formatPace(pace))/100m")
+                                    Text("\(formatPace(pace))/100yd")
                                         .font(.caption2)
                                         .foregroundStyle(.secondary)
                                 }

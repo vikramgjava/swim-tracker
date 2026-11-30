@@ -96,12 +96,7 @@ struct AthleteProfile: Codable, Equatable {
             minimumWeekSwims: 2,
             minimumSwimMinutes: 20,
             currentLongestOverride: 350,
-            athleteNotes: """
-            Restarting after a long break: last swam around September 2026 at about 500 m continuous. \
-            The previous attempt lapsed because of boredom with swimming and some fatigue. \
-            Does strength training 3-4 times a week and wants to keep it. \
-            Lives near Berkeley/Oakland and is open to a masters group or lessons if the time commitment is reasonable.
-            """,
+            athleteNotes: defaultAthleteNotes,
             aiModel: defaultModel,
             workoutRemindersEnabled: false,
             workoutReminderHour: 7,
@@ -230,6 +225,25 @@ enum SeasonCalendar {
     }
 }
 
+extension AthleteProfile {
+    /// The athlete's own facts (editable in Settings → About You).
+    static let defaultAthleteNotes = """
+    Swam about 350 yd continuous in July 2026 and around 500 m in September 2026; best ever 2,000 yd continuous in May 2026. \
+    Mixes freestyle and breaststroke. Swims in a 25 yd pool in California. \
+    Does strength training 3-4 times a week, including heavy leg days, and wants to keep it. \
+    The August 2026 attempt lapsed through boredom and fatigue. \
+    Lives near Berkeley/Oakland and is open to a masters group or lessons if the time commitment is reasonable.
+    """
+
+    /// Earlier default text; replaced on upgrade only if the athlete never edited it.
+    static let previousDefaultAthleteNotes = """
+    Restarting after a long break: last swam around September 2026 at about 500 m continuous. \
+    The previous attempt lapsed because of boredom with swimming and some fatigue. \
+    Does strength training 3-4 times a week and wants to keep it. \
+    Lives near Berkeley/Oakland and is open to a masters group or lessons if the time commitment is reasonable.
+    """
+}
+
 /// Observable, persisted holder for the profile. Use `ProfileStore.shared` from the main thread.
 @Observable
 final class ProfileStore {
@@ -256,6 +270,9 @@ final class ProfileStore {
             if var decoded = try? JSONDecoder().decode(AthleteProfile.self, from: data) {
                 if decoded.aiModel == AthleteProfile.previousDefaultModel && !defaults.bool(forKey: Self.modelChosenKey) {
                     decoded.aiModel = AthleteProfile.defaultModel
+                }
+                if decoded.athleteNotes == AthleteProfile.previousDefaultAthleteNotes || decoded.athleteNotes.isEmpty {
+                    decoded.athleteNotes = AthleteProfile.defaultAthleteNotes
                 }
                 profile = decoded
             } else {

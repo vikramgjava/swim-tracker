@@ -15,6 +15,8 @@ struct DashboardView: View {
     @State private var showingHealthKitImport = false
     @State private var selectedSession: SwimSession?
     @AppStorage("healthKitEnabled") private var healthKitEnabled = false
+    @AppStorage(AppAppearance.key) private var appearance = AppAppearance.dark.rawValue
+    @Environment(\.colorScheme) private var colorScheme
 
     private var importedIds: Set<String> {
         Set(sessions.compactMap(\.healthKitId))
@@ -89,7 +91,7 @@ struct DashboardView: View {
                                     .foregroundStyle(.tertiary)
                             }
                             .padding()
-                            .background(.blue.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+                            .background(.blue.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
                         .buttonStyle(.plain)
                     }
@@ -100,7 +102,7 @@ struct DashboardView: View {
                             Text("Recent Sessions")
                                 .font(.headline)
 
-                            ForEach(sessions.prefix(3)) { session in
+                            ForEach(sessions.prefix(5)) { session in
                                 NavigationLink(value: session) {
                                     HStack {
                                         VStack(alignment: .leading) {
@@ -138,9 +140,7 @@ struct DashboardView: View {
                                 .padding(.vertical, 4)
                             }
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding()
-                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .cardStyle()
                     } else {
                         ContentUnavailableView(
                             "No Swims Yet",
@@ -164,11 +164,18 @@ struct DashboardView: View {
                 }
             }
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItemGroup(placement: .topBarLeading) {
                     Button {
                         showingSettings = true
                     } label: {
                         Label("Settings", systemImage: "gearshape")
+                    }
+                    Button {
+                        appearance = (colorScheme == .dark ? AppAppearance.light : .dark).rawValue
+                        Haptics.selection()
+                    } label: {
+                        Label(colorScheme == .dark ? "Light Mode" : "Dark Mode",
+                              systemImage: colorScheme == .dark ? "sun.max" : "moon")
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -216,9 +223,7 @@ struct DashboardView: View {
             Label("Trends appear once two weeks in the last 12 have swims.", systemImage: "chart.line.uptrend.xyaxis")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding()
-                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .cardStyle()
         } else {
             trendGrid(series)
         }
@@ -235,6 +240,7 @@ struct DashboardView: View {
                 TrendTileView(title: "Weekly yards", tile: .make(weekly: series.yards), format: { "\(Int($0).formatted())" }, tint: .indigo)
                 TrendTileView(title: "Swims per week", tile: .make(weekly: series.swims), format: { "\(Int($0))" }, tint: .green)
                 TrendTileView(title: "Projected mile", tile: .make(weekly: series.mile), format: { formatMinutes($0) }, lowerIsBetter: true, tint: .orange)
+                thisMonthTile
             }
             Text("Tap a card above for the full charts in Statistics. Changes compare with the average of the previous 4 weeks.")
                 .font(.caption)
@@ -244,10 +250,25 @@ struct DashboardView: View {
         .onTapGesture { AppRouter.shared.openStatistics("fitter") }
     }
 
+    /// Month-to-date yards against the same days of last month.
+    private var thisMonthTile: some View {
+        let months = MonthlyProgress.months(sessions.map { MonthlyProgress.Swim(date: $0.date, yards: $0.distance, longest: $0.longestContinuousDistance) },
+                                            monthsBack: 5)
+        let current = months.last
+        let previous = months.dropLast().last
+        let prevSame = current.flatMap { c in previous.map { $0.yards(through: c.daysElapsed) } }
+        let tile = TrendTile(current: current?.yards, previousAverage: prevSame, history: months.map(\.yards))
+        let prevName = previous?.start.formatted(.dateTime.month(.abbreviated)) ?? "last month"
+        return TrendTileView(title: "This month", tile: tile, format: { "\(Int($0).formatted()) yd" }, tint: .blue,
+                             comparison: "vs \(prevName) 1–\(current?.daysElapsed ?? 1)",
+                             comparisonSpoken: "compared with the same days of \(prevName)")
+    }
+
     private func personalRecords(metrics: TrainingMetrics) -> [PersonalRecord] {
         let swims = sessions.map { s in
             PersonalRecords.Swim(date: s.date, distance: s.distance, minutes: s.duration, longest: s.longestContinuousDistance,
-                                 setPaces: (s.detailedData?.sets ?? []).map { (distance: $0.totalDistance, seconds: $0.totalDuration) })
+                                 setPaces: (s.detailedData?.sets ?? []).map { (distance: $0.totalDistance, seconds: $0.totalDuration) },
+                                 laps: RecordsComparison.Swim(s).sets)
         }
         return PersonalRecords.compute(swims: swims, weeks: metrics.seasonWeeks)
     }

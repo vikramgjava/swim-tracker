@@ -63,6 +63,7 @@ struct OnTrackCard: View {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text("\(Int(level).formatted()) yd")
                         .font(.largeTitle.weight(.bold).monospacedDigit())
+                        .fontDesign(.rounded)
                     Text("current level")
                         .foregroundStyle(.secondary)
                 }
@@ -87,10 +88,40 @@ struct OnTrackCard: View {
             Text(projection.summary(goal: profile.goalDistance))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+            HStack(spacing: 10) {
+                let days = max(Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: .now),
+                                                               to: Calendar.current.startOfDay(for: profile.eventDate)).day ?? 0, 0)
+                miniStat("To the event", "\(days.formatted()) days", sub: profile.eventDate.formatted(.dateTime.month(.abbreviated).day().year()))
+                if let need = Self.neededWeeklyGain(level: projection.currentLevel ?? profile.currentLongestOverride ?? 0, profile: profile) {
+                    let gain = projection.weeklyGain ?? 0
+                    miniStat("Gaining per week", "\(Int(gain.rounded()).formatted()) yd",
+                             sub: "need \(Int(need.rounded()).formatted()) yd/wk", tint: gain >= need ? Color.good : Color.behind)
+                }
+            }
         }
-        .padding()
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .cardStyle()
         .accessibilityElement(children: .combine)
+    }
+
+    /// Continuous yards to add per week to reach the goal distance by the goal date.
+    static func neededWeeklyGain(level: Double, profile: AthleteProfile, now: Date = .now) -> Double? {
+        let weeks = profile.goalDate.timeIntervalSince(now) / (7 * 86_400)
+        guard weeks >= 1, profile.goalDistance > level else { return nil }
+        return (profile.goalDistance - level) / weeks
+    }
+
+    private func miniStat(_ title: String, _ value: String, sub: String, tint: Color = .primary) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(value)
+                .font(.headline)
+                .fontDesign(.rounded)
+                .monospacedDigit()
+                .foregroundStyle(tint)
+            Text(sub).font(.caption2).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .insetStyle()
     }
 
     private func comparisonText(level: Double) -> String {
@@ -115,9 +146,9 @@ struct OnTrackCard: View {
     private var statusColor: Color {
         switch projection.status {
         case .noData: return .secondary
-        case .ahead, .goalReached: return .green
-        case .onTrack: return .blue
-        case .behind: return .orange
+        case .ahead, .goalReached: return .good
+        case .onTrack: return .accentColor
+        case .behind: return .behind
         }
     }
 }
@@ -131,6 +162,9 @@ struct TrendTileView: View {
     /// True when a lower number is better (pace, mile time).
     var lowerIsBetter = false
     var tint: Color = .accentColor
+    /// Shown after the change, e.g. "vs 4 wks" or "vs Oct 1–30".
+    var comparison = "vs 4 wks"
+    var comparisonSpoken = "compared with the previous four weeks"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -141,17 +175,18 @@ struct TrendTileView: View {
                 .minimumScaleFactor(0.8)
             Text(tile.current.map(format) ?? "—")
                 .font(.title2.weight(.bold).monospacedDigit())
+                .fontDesign(.rounded)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             if let delta = tile.delta, abs(delta) > 0.0001 {
                 let good = lowerIsBetter ? delta < 0 : delta > 0
                 Label(deltaText(delta), systemImage: delta > 0 ? "arrow.up.right" : "arrow.down.right")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(good ? .green : .orange)
+                    .foregroundStyle(good ? Color.good : Color.behind)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             } else {
-                Text(tile.current == nil ? "No data yet" : "vs last 4 wks: —")
+                Text(tile.current == nil ? "No data yet" : "\(comparison): —")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -172,19 +207,19 @@ struct TrendTileView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: Design.innerRadius, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
     }
 
     private func deltaText(_ d: Double) -> String {
         let sign = d > 0 ? "+" : "−"
-        return "\(sign)\(format(abs(d))) vs 4 wks"
+        return "\(sign)\(format(abs(d))) \(comparison)"
     }
 
     private var accessibilityText: String {
         var s = "\(title): \(tile.current.map(format) ?? "no data")"
-        if let d = tile.delta { s += ", \(d > 0 ? "up" : "down") \(format(abs(d))) compared with the previous four weeks" }
+        if let d = tile.delta { s += ", \(d > 0 ? "up" : "down") \(format(abs(d))) \(comparisonSpoken)" }
         return s
     }
 }
@@ -227,8 +262,7 @@ struct LastSwimCard: View {
                     .background(Color.yellow.opacity(0.15), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
         }
-        .padding()
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .cardStyle()
     }
 
     private func metric(_ title: String, _ value: String, delta: Double?, unit: String) -> some View {
@@ -267,8 +301,7 @@ struct RecordsCard: View {
                 .accessibilityElement(children: .combine)
             }
         }
-        .padding()
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .cardStyle()
     }
 }
 
@@ -302,7 +335,6 @@ struct BadgesCard: View {
                 }
             }
         }
-        .padding()
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .cardStyle()
     }
 }

@@ -78,14 +78,14 @@ struct ChatView: View {
                                     ProgressView()
                                         .padding(.horizontal, 16)
                                         .padding(.vertical, 12)
-                                        .background(Color(.systemGray5), in: RoundedRectangle(cornerRadius: 16))
+                                        .background(Color(.systemGray5), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                                         .accessibilityLabel("Coach is thinking")
                                 } else {
                                     Text(service.streamingPreview)
                                         .font(.subheadline)
                                         .lineLimit(8)
                                         .padding(12)
-                                        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+                                        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                                         .animation(.easeOut(duration: 0.15), value: service.streamingPreview)
                                 }
                                 Spacer(minLength: 40)
@@ -123,7 +123,7 @@ struct ChatView: View {
                                 Spacer()
                             }
                             .padding()
-                            .background(.green.opacity(0.15), in: RoundedRectangle(cornerRadius: 12))
+                            .background(.green.opacity(0.15), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                             .padding(.horizontal)
                             .padding(.top, 8)
                             .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -144,7 +144,7 @@ struct ChatView: View {
                                 .onSubmit { sendMessage() }
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 8)
-                                .background(Color(.systemGray6), in: RoundedRectangle(cornerRadius: 20))
+                                .background(Color(.systemGray6), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
 
                             Button {
                                 sendMessage()
@@ -378,7 +378,7 @@ struct ChatView: View {
             }
             .frame(maxWidth: .infinity)
             .frame(minHeight: 40)
-            .background(Color(.systemGray6), in: RoundedRectangle(cornerRadius: 10))
+            .background(Color(.systemGray6), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(count > 0 ? "\(label), \(count)" : label)
@@ -666,7 +666,7 @@ struct MessageBubble: View {
                         Text(parsed.textBefore)
                             .padding(.horizontal, 16)
                             .padding(.vertical, 10)
-                            .background(Color(.systemGray5), in: RoundedRectangle(cornerRadius: 16))
+                            .background(Color(.systemGray5), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                             .foregroundStyle(.primary)
                         Spacer(minLength: 60)
                     }
@@ -686,7 +686,7 @@ struct MessageBubble: View {
                         Text(parsed.textAfter)
                             .padding(.horizontal, 16)
                             .padding(.vertical, 10)
-                            .background(Color(.systemGray5), in: RoundedRectangle(cornerRadius: 16))
+                            .background(Color(.systemGray5), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                             .foregroundStyle(.primary)
                         Spacer(minLength: 60)
                     }
@@ -703,7 +703,7 @@ struct MessageBubble: View {
                     .padding(.vertical, 10)
                     .background(
                         message.isUser ? Color.blue : Color(.systemGray5),
-                        in: RoundedRectangle(cornerRadius: 16)
+                        in: RoundedRectangle(cornerRadius: 16, style: .continuous)
                     )
                     .foregroundStyle(message.isUser ? .white : .primary)
 

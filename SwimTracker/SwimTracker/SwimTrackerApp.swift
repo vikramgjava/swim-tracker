@@ -7,6 +7,7 @@ struct SwimTrackerApp: App {
         // Before any view reads the key or a notification response arrives.
         APIKeyStore.migrateFromUserDefaults()
         NotificationService.shared.activate()
+        AppAppearance.migrate()
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-seedDemoData") {
             UserDefaults.standard.set(true, forKey: "didOnboard.v1")

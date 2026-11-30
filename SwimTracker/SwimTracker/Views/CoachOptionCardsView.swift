@@ -61,10 +61,10 @@ struct CoachOptionCardsView: View {
                     .background(
                         isSelected ? Color.green.opacity(0.08) :
                             (isArchived ? Color(.systemGray6) : Color.blue.opacity(0.06)),
-                        in: RoundedRectangle(cornerRadius: 10)
+                        in: RoundedRectangle(cornerRadius: 10, style: .continuous)
                     )
                     .overlay(
-                        RoundedRectangle(cornerRadius: 10)
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
                             .strokeBorder(
                                 isSelected ? Color.green.opacity(0.3) :
                                     (isArchived ? Color.clear : Color.blue.opacity(0.15)),

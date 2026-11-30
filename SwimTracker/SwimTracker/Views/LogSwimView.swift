@@ -18,6 +18,7 @@ struct LogSwimView: View {
     @State private var waterTemp: Int?
     @State private var isTimeTrial = false
     @State private var saveError: String?
+    @State private var loggedCount = 0
 
     var body: some View {
         NavigationStack {
@@ -58,6 +59,22 @@ struct LogSwimView: View {
                     TextField("How did the swim feel?", text: $notes, axis: .vertical)
                         .lineLimit(3...6)
                 }
+
+                if plannedWorkout == nil {
+                    Section {
+                        Button {
+                            saveSession(another: true)
+                        } label: {
+                            Label("Save and Log Another", systemImage: "plus.circle")
+                                .frame(maxWidth: .infinity, minHeight: 36)
+                        }
+                        .disabled(distance <= 0 || duration <= 0)
+                    } footer: {
+                        if loggedCount > 0 {
+                            Text("\(loggedCount) swim\(loggedCount == 1 ? "" : "s") saved. Change the date and details for the next one.")
+                        }
+                    }
+                }
             }
             .onAppear {
                 if let w = plannedWorkout, distance == 500 {
@@ -79,7 +96,7 @@ struct LogSwimView: View {
                     Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: saveSession)
+                    Button("Save") { saveSession() }
                         .disabled(distance <= 0 || duration <= 0)
                 }
             }
@@ -91,7 +108,7 @@ struct LogSwimView: View {
         }
     }
 
-    private func saveSession() {
+    private func saveSession(another: Bool = false) {
         var detail: WorkoutDetailedData?
         if let longest = longestContinuous, longest > 0 {
             // Keep the longest continuous swim the swimmer entered; no lap data for manual logs.
@@ -124,7 +141,17 @@ struct LogSwimView: View {
         do {
             try modelContext.save()
             Haptics.success()
-            dismiss()
+            if another {
+                // Keep the form open for the next swim: clear the per-swim fields, step the date back a day.
+                loggedCount += 1
+                notes = ""
+                reasons = []
+                longestContinuous = nil
+                isTimeTrial = false
+                date = Calendar.current.date(byAdding: .day, value: -1, to: date) ?? date
+            } else {
+                dismiss()
+            }
         } catch {
             saveError = error.localizedDescription
         }

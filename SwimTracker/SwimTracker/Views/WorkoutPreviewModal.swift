@@ -153,7 +153,7 @@ private struct WorkoutPreviewPage: View {
                 }
                 .padding()
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color(.systemGray6), in: RoundedRectangle(cornerRadius: 12))
+                .background(Color(.systemGray6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
                 // Sets breakdown
                 VStack(alignment: .leading, spacing: 0) {
@@ -164,7 +164,7 @@ private struct WorkoutPreviewPage: View {
                         }
                     }
                 }
-                .background(Color(.systemGray6), in: RoundedRectangle(cornerRadius: 12))
+                .background(Color(.systemGray6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
                 // Math validation
                 mathValidationView
@@ -204,7 +204,7 @@ private struct WorkoutPreviewPage: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             (isDistanceCorrect ? Color.green : Color.orange).opacity(0.08),
-            in: RoundedRectangle(cornerRadius: 12)
+            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
         )
     }
 

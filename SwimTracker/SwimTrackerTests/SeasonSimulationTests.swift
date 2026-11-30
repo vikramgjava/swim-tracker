@@ -40,7 +40,7 @@ final class SeasonSimulationTests: XCTestCase {
         if let path = ProcessInfo.processInfo.environment["SEASON_TABLE_PATH"] { try table.write(toFile: path, atomically: true, encoding: .utf8) }
 
         // First two weeks: short and achievable for a returning swimmer at ~350 yd.
-        XCTAssertLessThanOrEqual(longs[0].yards, 300)
+        XCTAssertLessThanOrEqual(longs[0].yards, 375) // week one = the stated ~350 yd level
         XCTAssertLessThanOrEqual(longs[1].yards, 450)
         // No week-over-week jump in the long swim of more than ~25% (outside test weeks).
         for (a, b) in zip(longs, longs.dropFirst()) where !b.title.hasPrefix("Test") && !a.title.hasPrefix("Test") && a.yards > 0 {

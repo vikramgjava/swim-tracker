@@ -379,11 +379,11 @@ struct EnduranceProgressionSection: View {
         }
         .padding(10)
         .background(
-            RoundedRectangle(cornerRadius: 10)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .fill(isCurrent ? Color.purple.opacity(0.06) : Color(.systemGray6).opacity(0.5))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 10)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .stroke(isCurrent ? Color.purple.opacity(0.3) : .clear, lineWidth: 1)
         )
     }
@@ -496,7 +496,7 @@ struct EnduranceProgressionSection: View {
             if dashed {
                 HStack(spacing: 2) {
                     ForEach(0..<3, id: \.self) { _ in
-                        RoundedRectangle(cornerRadius: 1)
+                        RoundedRectangle(cornerRadius: 1, style: .continuous)
                             .fill(color.opacity(0.6))
                             .frame(width: 4, height: 2)
                     }

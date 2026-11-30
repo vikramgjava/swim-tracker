@@ -20,6 +20,33 @@ struct UpcomingView: View {
         allWorkouts.filter { $0.scheduledDate >= weekStart && $0.scheduledDate < weekEnd }
     }
 
+    @AppStorage("skippedMissedWorkouts") private var skippedRaw = ""
+
+    /// Undone workouts from earlier weeks (last 4 weeks), unless skipped.
+    private var missed: [Workout] {
+        let skipped = Set(skippedRaw.split(separator: ",").map(String.init))
+        let from = Calendar.current.date(byAdding: .day, value: -28, to: weekStart) ?? weekStart
+        return allWorkouts.filter { !$0.isCompleted && $0.scheduledDate < weekStart && $0.scheduledDate >= from && !skipped.contains($0.id.uuidString) }
+    }
+
+    private func skip(_ w: Workout) {
+        skippedRaw = (skippedRaw.split(separator: ",").map(String.init) + [w.id.uuidString]).suffix(200).joined(separator: ",")
+        Haptics.selection()
+    }
+
+    /// Moves a missed swim to the next swim day from today that has nothing planned (or today).
+    private func reschedule(_ w: Workout) {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: .now)
+        let days = WeekPlanner.swimDays(profile: profile)
+        let taken = Set(allWorkouts.filter { !$0.isCompleted && $0.id != w.id }.map { cal.startOfDay(for: $0.scheduledDate) })
+        let target = (0..<14).compactMap { cal.date(byAdding: .day, value: $0, to: today) }
+            .first { days.contains(cal.component(.weekday, from: $0)) && !taken.contains($0) } ?? today
+        w.scheduledDate = cal.date(bySettingHour: 9, minute: 0, second: 0, of: target) ?? target
+        try? modelContext.save()
+        Haptics.success()
+    }
+
     private var later: [Workout] {
         allWorkouts.filter { $0.scheduledDate >= weekEnd && !$0.isCompleted }
     }
@@ -53,6 +80,30 @@ struct UpcomingView: View {
                     Text(thisWeek.contains(where: \.isBuiltIn)
                          ? "Built-in plan for your \(currentPhaseName) phase. Ask the coach to tailor it; its plan replaces these."
                          : "Tap a swim for the sets, the skill focus and a 25-minute version.")
+                }
+
+                if !missed.isEmpty {
+                    Section {
+                        ForEach(missed) { workout in
+                            NavigationLink {
+                                WorkoutDetailView(workout: workout)
+                            } label: {
+                                WorkoutRow(workout: workout)
+                            }
+                            .swipeActions(edge: .trailing) {
+                                Button("Skip") { skip(workout) }.tint(.gray)
+                                Button("Reschedule") { reschedule(workout) }.tint(.blue)
+                            }
+                            .contextMenu {
+                                Button("Reschedule", systemImage: "calendar.badge.plus") { reschedule(workout) }
+                                Button("Skip", systemImage: "forward") { skip(workout) }
+                            }
+                        }
+                    } header: {
+                        Text("Missed")
+                    } footer: {
+                        Text("Swipe to reschedule to your next free swim day or skip. Open one to mark it done on the day you swam it.")
+                    }
                 }
 
                 if !later.isEmpty {

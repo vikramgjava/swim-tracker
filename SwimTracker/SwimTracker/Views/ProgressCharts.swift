@@ -32,7 +32,8 @@ struct ChartSwim: Identifiable {
                 }
                 return nil
             }()
-            let paced: [(Double, Int)] = (detail?.sets ?? []).compactMap { set in
+            let hrReliable = detail.flatMap(HeartRateSummary.from)?.isReliable ?? false
+            let paced: [(Double, Int)] = !hrReliable ? [] : (detail?.sets ?? []).compactMap { set in
                 guard let hr = set.averageHeartRate, set.totalDistance >= 100, set.totalDuration > 0 else { return nil }
                 return ((set.totalDuration / 60) / (set.totalDistance / 100), hr)
             }
@@ -161,7 +162,13 @@ struct LongestSwimChart: View {
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .accessibilityLabel("Longest continuous swim each week compared with the plan's milestones")
             .accessibilityValue(bests.last.map { "Latest weekly best \(Int($0.yards)) yards; goal \(Int(profile.goalDistance)) yards" } ?? "No swims yet this season")
-            chartCaption("Blue: your longest swim each week. Grey dashed: the plan, milestone to milestone (flags). Purple dashed: where you're heading at your current rate. Green: \(Int(profile.goalDistance).formatted()) yd goal.")
+            ChartLegend(items: [
+                .init(label: "Your longest", color: .accentColor),
+                .init(label: "Plan", color: .gray, mark: .dashed),
+                .init(label: "Projected", color: .purple, mark: .dashed),
+                .init(label: "Milestone", color: .orange, mark: .symbol("flag.fill")),
+                .init(label: "\(Int(profile.goalDistance).formatted()) yd goal", color: .green.opacity(0.6), mark: .dashed),
+            ])
         }
     }
 }
@@ -338,6 +345,7 @@ struct MileProjectionChart: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(formatMinutes(latest))
                         .font(.title2.weight(.bold).monospacedDigit())
+                        .fontDesign(.rounded)
                     Text("projected mile")
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -449,6 +457,9 @@ struct StopReasonsChart: View {
                     BarMark(x: .value("Month", b.month, unit: .month), y: .value("Swims", b.count))
                         .foregroundStyle(by: .value("Reason", b.reason))
                 }
+                // Neutral categorical colours (green and orange mean good and behind elsewhere in the app).
+                .chartForegroundStyleScale(domain: StopReason.allCases.map(\.label),
+                                           range: [Color.blue, Color.cyan, Color.indigo, Color.purple, Color.teal, Color.gray])
                 .frame(height: 170)
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 .accessibilityLabel("What made you stop, by month")

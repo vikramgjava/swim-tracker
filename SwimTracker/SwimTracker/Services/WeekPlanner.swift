@@ -62,14 +62,19 @@ enum WeekPlanner {
 
         // Past the goal there's no need to keep growing: cap planning at 110% of the goal distance.
         let cap = max(profile.goalDistance * 1.1, 400)
-        let level = min(max(currentLevel ?? profile.currentLongestOverride ?? 300, 100), cap)
+        // A measured level counts only when there was a swim in the last 8 weeks; otherwise the athlete's own estimate wins
+        // (an old best from months ago is not today's level).
+        let measuredIsRecent = metrics.currentLongestIsFromLog && (metrics.daysSinceLastSwim ?? 999) <= 56
+        let stated = profile.currentLongestOverride
+        let level = min(max((measuredIsRecent ? currentLevel ?? stated : stated ?? currentLevel) ?? 300, 100), cap)
         let returning = !metrics.currentLongestIsFromLog || (metrics.daysSinceLastSwim ?? 999) >= 28
         let shortSessions = returning || phase == .rebuild
 
         func longTarget(lighter: Bool) -> Int {
             var t: Double
             if returning {
-                t = level * 0.7
+                // Week one starts at the stated or measured level (a baseline), not below it.
+                t = level
             } else {
                 switch metrics.advice {
                 case .repeatLastWeek: t = metrics.suggestedLongSwim ?? level

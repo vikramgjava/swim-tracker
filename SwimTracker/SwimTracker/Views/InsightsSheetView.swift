@@ -149,7 +149,7 @@ struct InsightsSheetCard: View {
                     .font(.title2)
                     .foregroundStyle(accentColor)
                     .frame(width: 36, height: 36)
-                    .background(accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+                    .background(accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(typeLabel)
@@ -184,15 +184,15 @@ struct InsightsSheetCard: View {
                     .foregroundStyle(accentColor)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 10)
-                    .background(accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
+                    .background(accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
                 .buttonStyle(.plain)
             }
         }
         .padding(14)
-        .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 14))
+        .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 14)
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .stroke(accentColor.opacity(0.2), lineWidth: 1)
         )
         .shadow(color: .black.opacity(0.04), radius: 4, y: 2)
