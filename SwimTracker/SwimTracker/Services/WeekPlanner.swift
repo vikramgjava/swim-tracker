@@ -100,7 +100,8 @@ enum WeekPlanner {
                 kind = .steady
             }
             // Only one timed test per week.
-            let allowTest = kind != .steady || !testedWeeks.contains(week)
+            // No test swims right after missed weeks: get back into rhythm first.
+            let allowTest = (kind != .steady || !testedWeeks.contains(week)) && metrics.advice == .onTrack
             let swim = make(kind: kind, date: date, long: longTarget(lighter: lighter), level: level, pool: pool, skill: skill, week: week,
                             returning: returning, lighter: lighter, short: shortSessions, phase: phase, allowTest: allowTest)
             if swim.title.hasPrefix(testPrefix + "timed") { testedWeeks.insert(week) }

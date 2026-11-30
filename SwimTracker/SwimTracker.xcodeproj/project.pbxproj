@@ -85,6 +85,7 @@
 		C0B2C53999137C6C28CFB89B /* ClaudeBridgeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0D88EA50671F818FF162A40 /* ClaudeBridgeTests.swift */; };
 		C0F1EB787FCD8B046A48F428 /* SeasonSimulationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AB3E29C6990D807A8FD3FA /* SeasonSimulationTests.swift */; };
 		C0A7261238A8E980123BF59B /* EmptyStateRenderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BB2CA44E985838D7344198 /* EmptyStateRenderTests.swift */; };
+		C0B7605C33B3902BDEF277D8 /* SeasonEdgeCaseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BA9C5FF7B900F7BDE7C80D /* SeasonEdgeCaseTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -179,6 +180,7 @@
 		C0D88EA50671F818FF162A40 /* ClaudeBridgeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeBridgeTests.swift; sourceTree = "<group>"; };
 		C0AB3E29C6990D807A8FD3FA /* SeasonSimulationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeasonSimulationTests.swift; sourceTree = "<group>"; };
 		C0BB2CA44E985838D7344198 /* EmptyStateRenderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmptyStateRenderTests.swift; sourceTree = "<group>"; };
+		C0BA9C5FF7B900F7BDE7C80D /* SeasonEdgeCaseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeasonEdgeCaseTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -330,6 +332,7 @@
 		C0DB0F6F37EBEB6EA0948912 /* SwimTrackerTests */ = {
 			isa = PBXGroup;
 			children = (
+				C0BA9C5FF7B900F7BDE7C80D /* SeasonEdgeCaseTests.swift */,
 				C0BB2CA44E985838D7344198 /* EmptyStateRenderTests.swift */,
 				C0AB3E29C6990D807A8FD3FA /* SeasonSimulationTests.swift */,
 				C0D88EA50671F818FF162A40 /* ClaudeBridgeTests.swift */,
@@ -517,6 +520,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C0B7605C33B3902BDEF277D8 /* SeasonEdgeCaseTests.swift in Sources */,
 				C0A7261238A8E980123BF59B /* EmptyStateRenderTests.swift in Sources */,
 				C0F1EB787FCD8B046A48F428 /* SeasonSimulationTests.swift in Sources */,
 				C0B2C53999137C6C28CFB89B /* ClaudeBridgeTests.swift in Sources */,
