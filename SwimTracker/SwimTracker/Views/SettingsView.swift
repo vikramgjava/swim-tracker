@@ -30,6 +30,14 @@ struct SettingsView: View {
                 healthSection
                 remindersSection
                 Section {
+                    Toggle("Send this week's swims to Apple Watch", isOn: $store.profile.autoSendToWatch)
+                } header: {
+                    Text("Apple Watch")
+                } footer: {
+                    Text("Planned swims appear in the Watch's Workout app on their day, set by set with rests. You can also send one from any workout.")
+                }
+
+                Section {
                     Picker("Water temperature", selection: $store.profile.waterTempStation) {
                         ForEach(NOAA.temperatureStations) { Text($0.name).tag($0.id) }
                     }

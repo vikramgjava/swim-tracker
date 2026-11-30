@@ -95,6 +95,10 @@ struct ContentView: View {
     private func refreshInBackground() async {
         await importer.run(modelContext: modelContext)
         if didOnboard { PlanActions.ensureWeekPlanned(in: modelContext) }
+        if didOnboard && ProfileStore.shared.profile.autoSendToWatch {
+            let workouts = (try? modelContext.fetch(FetchDescriptor<Workout>())) ?? []
+            await WatchScheduler.shared.scheduleUpcoming(workouts, hour: max(ProfileStore.shared.profile.workoutReminderHour - 1, 5))
+        }
         await rescheduleNotifications()
     }
 

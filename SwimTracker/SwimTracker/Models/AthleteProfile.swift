@@ -61,6 +61,9 @@ struct AthleteProfile: Codable, Equatable {
     var tideStation: String = "9414290"
     var currentStation: String = "SFB1201"
 
+    /// Send the coming week's swims to the Apple Watch automatically.
+    var autoSendToWatch: Bool = false
+
     static let defaultModel = "claude-opus-5-5"
     /// Earlier default; migrated to the new default unless the user picked something else.
     static let previousDefaultModel = "claude-sonnet-5-5"
@@ -141,7 +144,7 @@ struct AthleteProfile: Codable, Equatable {
         case poolLength, poolUnit, poolLengthChangedAt, swimDaysPerWeek, preferredSwimDays
         case strengthDays, heavyLegDays, minimumWeekSwims, minimumSwimMinutes, currentLongestOverride
         case athleteNotes, aiModel, workoutRemindersEnabled, workoutReminderHour, weeklyCheckInEnabled
-        case waterTempStation, tideStation, currentStation
+        case waterTempStation, tideStation, currentStation, autoSendToWatch
     }
 
     /// Tolerant decoding: any field missing from an older saved profile falls back to the default.
@@ -173,6 +176,7 @@ struct AthleteProfile: Codable, Equatable {
         waterTempStation = (try? c.decodeIfPresent(String.self, forKey: .waterTempStation)).flatMap { $0 } ?? d.waterTempStation
         tideStation = (try? c.decodeIfPresent(String.self, forKey: .tideStation)).flatMap { $0 } ?? d.tideStation
         currentStation = (try? c.decodeIfPresent(String.self, forKey: .currentStation)).flatMap { $0 } ?? d.currentStation
+        autoSendToWatch = (try? c.decodeIfPresent(Bool.self, forKey: .autoSendToWatch)).flatMap { $0 } ?? d.autoSendToWatch
     }
 
     // MARK: - Derived

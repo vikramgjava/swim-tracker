@@ -225,6 +225,10 @@ struct WorkoutDetailView: View {
                 }
 
                 if !workout.isCompleted {
+                    WatchSendSection(workout: workout)
+                }
+
+                if !workout.isCompleted {
                     VStack(spacing: 12) {
                         Button {
                             showLog = true

@@ -92,6 +92,8 @@
 		C01F7FB4827114E6AF76DECE /* StatsInsightsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0F6D20CDE12A1A96E7BB743 /* StatsInsightsTests.swift */; };
 		B15C309F1539CAEAB4071025 /* Formatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = B05C309F1539CAEAB4071025 /* Formatting.swift */; };
 		B18D7B65A44C8D6F4A26E89C /* HealthKitImportSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B08D7B65A44C8D6F4A26E89C /* HealthKitImportSheet.swift */; };
+		B1546F99D6462FF6D3C3965C /* WatchWorkouts.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0546F99D6462FF6D3C3965C /* WatchWorkouts.swift */; };
+		C0B21ABB9A7EB6344C20F697 /* WatchWorkoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00DA56D451251DC9176C2D6 /* WatchWorkoutTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -193,6 +195,8 @@
 		C0F6D20CDE12A1A96E7BB743 /* StatsInsightsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsInsightsTests.swift; sourceTree = "<group>"; };
 		B05C309F1539CAEAB4071025 /* Formatting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Formatting.swift; sourceTree = "<group>"; };
 		B08D7B65A44C8D6F4A26E89C /* HealthKitImportSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitImportSheet.swift; sourceTree = "<group>"; };
+		B0546F99D6462FF6D3C3965C /* WatchWorkouts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchWorkouts.swift; sourceTree = "<group>"; };
+		C00DA56D451251DC9176C2D6 /* WatchWorkoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchWorkoutTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -310,6 +314,7 @@
 		A1B2C3D400000026 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				B0546F99D6462FF6D3C3965C /* WatchWorkouts.swift */,
 				B0A232F88767F3095706A009 /* StatsInsights.swift */,
 				B0F7D43840EFB7A23A661495 /* BayConditions.swift */,
 				B0F2DCBD3C48A43C76E96FAA /* ClaudeBridge.swift */,
@@ -348,6 +353,7 @@
 		C0DB0F6F37EBEB6EA0948912 /* SwimTrackerTests */ = {
 			isa = PBXGroup;
 			children = (
+				C00DA56D451251DC9176C2D6 /* WatchWorkoutTests.swift */,
 				C0F6D20CDE12A1A96E7BB743 /* StatsInsightsTests.swift */,
 				C03C264488674202488AB220 /* BayConditionsTests.swift */,
 				C0BA9C5FF7B900F7BDE7C80D /* SeasonEdgeCaseTests.swift */,
@@ -471,6 +477,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B1546F99D6462FF6D3C3965C /* WatchWorkouts.swift in Sources */,
 				B18D7B65A44C8D6F4A26E89C /* HealthKitImportSheet.swift in Sources */,
 				B15C309F1539CAEAB4071025 /* Formatting.swift in Sources */,
 				B1A232F88767F3095706A009 /* StatsInsights.swift in Sources */,
@@ -542,6 +549,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C0B21ABB9A7EB6344C20F697 /* WatchWorkoutTests.swift in Sources */,
 				C01F7FB4827114E6AF76DECE /* StatsInsightsTests.swift in Sources */,
 				C00A7036125E2082AE209EEF /* BayConditionsTests.swift in Sources */,
 				C0B7605C33B3902BDEF277D8 /* SeasonEdgeCaseTests.swift in Sources */,
