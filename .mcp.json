@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "swimtracker": {
+      "command": "python3",
+      "args": ["tools/swim-mcp/server.py"],
+      "env": {
+        "SWIM_EXPORT": "${HOME}/Library/Mobile Documents/com~apple~CloudDocs/SwimTracker/swimtracker-export.json"
+      }
+    }
+  }
+}

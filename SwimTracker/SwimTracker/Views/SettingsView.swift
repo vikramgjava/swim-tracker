@@ -30,6 +30,7 @@ struct SettingsView: View {
                 healthSection
                 remindersSection
                 planSection
+                ClaudeBridgeSection()
                 aboutAppSection
             }
             .navigationTitle("Settings")

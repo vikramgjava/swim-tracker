@@ -61,6 +61,11 @@ struct ContentView: View {
             DebugScreenView(screen: screen)
         }
         .task {
+            if ProcessInfo.processInfo.environment["DEBUG_EXPORT"] != nil,
+               let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first,
+               let data = try? ClaudeBridge.exportJSON(context: modelContext) {
+                try? data.write(to: docs.appendingPathComponent("swimtracker-export.json"))
+            }
             if let raw = ProcessInfo.processInfo.environment["DEBUG_SCREEN"], let screen = DebugScreen(rawValue: raw) {
                 try? await Task.sleep(for: .seconds(1.5))
                 debugScreen = screen

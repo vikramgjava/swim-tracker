@@ -92,8 +92,35 @@ enum DemoData {
 
 /// Screens that can be opened at launch for simulator walkthroughs: DEBUG_SCREEN=workout|adjust|checkin|log|knows|chat|onboarding
 enum DebugScreen: String, Identifiable {
-    case workout, adjust, checkin, log, knows, chat, onboarding
+    case workout, adjust, checkin, log, knows, chat, onboarding, importplan
     var id: String { rawValue }
+}
+
+/// Previews (and applies on tap) Documents/plan.json for walkthroughs of the Claude import.
+struct DebugImportView: View {
+    @Environment(\.modelContext) private var modelContext
+    @State private var preview: ClaudeBridge.PlanPreview?
+    @State private var error = ""
+
+    var body: some View {
+        Group {
+            if let preview {
+                PlanImportPreview(preview: preview) { try? ClaudeBridge.apply(preview, context: modelContext) }
+            } else {
+                Text(error)
+            }
+        }
+        .onAppear {
+            guard let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+            do {
+                let data = try Data(contentsOf: docs.appendingPathComponent("plan.json"))
+                preview = try ClaudeBridge.preview(planData: data, phases: SeasonPlanStore.fetch(modelContext).map(\.snapshot))
+                if ProcessInfo.processInfo.environment["DEBUG_IMPORT_APPLY"] != nil, let preview {
+                    try ClaudeBridge.apply(preview, context: modelContext)
+                }
+            } catch { self.error = error.localizedDescription }
+        }
+    }
 }
 
 struct DebugScreenView: View {
@@ -113,6 +140,7 @@ struct DebugScreenView: View {
         case .knows: CoachKnowsView()
         case .chat: ChatView()
         case .onboarding: OnboardingView()
+        case .importplan: DebugImportView()
         }
     }
 }
