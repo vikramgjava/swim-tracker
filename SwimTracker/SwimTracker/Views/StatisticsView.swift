@@ -71,7 +71,7 @@ struct StatisticsView: View {
                                             .foregroundStyle(.tertiary)
                                     }
                                     .padding()
-                                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
+                                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                                 }
                                 .buttonStyle(.plain)
                                 .padding(.horizontal)
@@ -81,6 +81,7 @@ struct StatisticsView: View {
                     }
                 }
             }
+            .background(Color(.systemGroupedBackground))
             .navigationTitle("Statistics")
 
         }
@@ -168,7 +169,7 @@ struct StatisticsView: View {
 
                     // Compute distance axis range (km)
                     let distances = weeklyTotals.map { $0.distance / 1000 }
-                    let distMin = distances.filter { $0 > 0 }.min() ?? 0
+                    let distMin = distances.min() ?? 0
                     let distMax = distances.max() ?? 1
                     let distRange = distMax - distMin
                     let distStep: Double = distRange < 1 ? 0.25 : distRange < 2 ? 0.5 : distRange < 5 ? 1.0 : 2.0
@@ -226,7 +227,7 @@ struct StatisticsView: View {
                                 series: .value("Series", "Distance")
                             )
                             .foregroundStyle(.teal)
-                            .interpolationMethod(.catmullRom)
+                            .interpolationMethod(.monotone)
                             .lineStyle(StrokeStyle(lineWidth: 3))
 
                             PointMark(
@@ -250,7 +251,7 @@ struct StatisticsView: View {
                                     series: .value("Series", "Endurance")
                                 )
                                 .foregroundStyle(.purple)
-                                .interpolationMethod(.catmullRom)
+                                .interpolationMethod(.monotone)
                                 .lineStyle(StrokeStyle(lineWidth: 3, dash: [6, 3]))
 
                                 PointMark(
@@ -320,9 +321,11 @@ struct StatisticsView: View {
                         }
                     }
                     .frame(height: 140)
+                    .accessibilityLabel("Weekly distance and longest continuous swim chart")
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
 
                     // Row 1: Distance cards
-                    sectionHeader("Distance (km)")
+                    sectionHeader("Distance (thousand yd)")
                     HStack(spacing: 8) {
                         metricCard(
                             icon: "figure.pool.swim",
@@ -353,7 +356,7 @@ struct StatisticsView: View {
 
                     // Row 2: Endurance cards
                     if hasEnduranceData {
-                        sectionHeader("Longest Set (m)")
+                        sectionHeader("Longest Set (yd)")
                         HStack(spacing: 8) {
                             metricCard(
                                 icon: "target",
@@ -399,10 +402,10 @@ struct StatisticsView: View {
         let isHighlighted = accent != .secondary
         return VStack(spacing: 3) {
             Image(systemName: icon)
-                .font(.system(size: 10))
+                .font(.caption2)
                 .foregroundStyle(accent)
             Text(value)
-                .font(.system(size: 22, weight: .bold, design: .rounded))
+                .font(.system(.title2, design: .rounded, weight: .bold))
                 .foregroundStyle(isHighlighted ? accent : .primary)
                 .minimumScaleFactor(0.5)
                 .lineLimit(1)
@@ -411,14 +414,14 @@ struct StatisticsView: View {
                 .foregroundStyle(.secondary)
             if !subtitle.isEmpty {
                 Text(subtitle)
-                    .font(.system(size: 9))
+                    .font(.caption2)
                     .foregroundStyle(.tertiary)
             }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
         .padding(.horizontal, 2)
-        .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 10))
+        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .shadow(color: .black.opacity(0.06), radius: 4, y: 1)
     }
 
@@ -748,7 +751,7 @@ struct StatisticsView: View {
                                 )
                                 .foregroundStyle(month.color.opacity(isSelected ? 1.0 : 0.3))
                                 .lineStyle(StrokeStyle(lineWidth: isSelected ? 3.5 : 2))
-                                .interpolationMethod(.catmullRom)
+                                .interpolationMethod(.monotone)
                             }
                         }
                     }
@@ -776,6 +779,8 @@ struct StatisticsView: View {
                         }
                     }
                     .frame(height: 160)
+                    .accessibilityLabel("Daily cumulative distance chart for the selected month")
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
 
                     // Swim frequency heat map
                     Text("Swim Frequency")
@@ -786,12 +791,12 @@ struct StatisticsView: View {
                         // Day markers
                         HStack(spacing: 0) {
                             Text("")
-                                .font(.system(size: 9))
+                                .font(.caption2)
                                 .frame(width: 32, alignment: .leading)
                             ForEach(1...31, id: \.self) { day in
                                 if [1, 7, 14, 21, 28].contains(day) {
                                     Text("\(day)")
-                                        .font(.system(size: 8))
+                                        .font(.caption2)
                                         .foregroundStyle(.tertiary)
                                         .fixedSize()
                                         .frame(width: 10, alignment: .center)
@@ -807,7 +812,7 @@ struct StatisticsView: View {
                             let isSelected = i == safeIndex
                             HStack(spacing: 0) {
                                 Text(month.shortLabel)
-                                    .font(.system(size: 9, weight: isSelected ? .bold : .regular))
+                                    .font(.system(.caption2, weight: isSelected ? .bold : .regular))
                                     .foregroundStyle(isSelected ? .primary : .secondary)
                                     .frame(width: 32, alignment: .leading)
                                 ForEach(1...31, id: \.self) { day in
@@ -837,25 +842,25 @@ struct StatisticsView: View {
                                     .strokeBorder(Color(.systemGray4), lineWidth: 1)
                                     .frame(width: 9, height: 9)
                                 Text("Rest")
-                                    .font(.system(size: 9))
+                                    .font(.caption2)
                                     .foregroundStyle(.secondary)
                             }
                             HStack(spacing: 4) {
                                 Circle().fill(Color.teal.opacity(0.45)).frame(width: 9, height: 9)
-                                Text("<1km")
-                                    .font(.system(size: 9))
+                                Text("<1k yd")
+                                    .font(.caption2)
                                     .foregroundStyle(.secondary)
                             }
                             HStack(spacing: 4) {
                                 Circle().fill(Color.blue.opacity(0.65)).frame(width: 9, height: 9)
-                                Text("1–1.5km")
-                                    .font(.system(size: 9))
+                                Text("1–1.5k yd")
+                                    .font(.caption2)
                                     .foregroundStyle(.secondary)
                             }
                             HStack(spacing: 4) {
                                 Circle().fill(Color.blue).frame(width: 9, height: 9)
-                                Text(">1.5km")
-                                    .font(.system(size: 9))
+                                Text(">1.5k yd")
+                                    .font(.caption2)
                                     .foregroundStyle(.secondary)
                             }
                         }
@@ -863,7 +868,7 @@ struct StatisticsView: View {
                     }
 
                     // Row 1: Distance cards
-                    sectionHeader("Distance (km)")
+                    sectionHeader("Distance (thousand yd)")
                     HStack(spacing: 8) {
                         metricCard(
                             icon: "figure.pool.swim",
@@ -912,7 +917,7 @@ struct StatisticsView: View {
 
                     // Row 2: Endurance cards
                     if hasEnduranceData {
-                        sectionHeader("Longest Set (m)")
+                        sectionHeader("Longest Set (yd)")
                         HStack(spacing: 8) {
                             metricCard(
                                 icon: "target",
@@ -999,7 +1004,7 @@ struct StatisticsView: View {
                             y: .value("SWOLF", item.swolf)
                         )
                         .foregroundStyle(.blue)
-                        .interpolationMethod(.catmullRom)
+                        .interpolationMethod(.monotone)
 
                         PointMark(
                             x: .value("Date", item.date),
@@ -1085,7 +1090,7 @@ struct StatisticsView: View {
                             y: .value("Pace", item.pace)
                         )
                         .foregroundStyle(.teal)
-                        .interpolationMethod(.catmullRom)
+                        .interpolationMethod(.monotone)
 
                         PointMark(
                             x: .value("Date", item.date),
@@ -1183,7 +1188,7 @@ struct StatisticsView: View {
                             y: .value("HR", item.avgHR)
                         )
                         .foregroundStyle(.red)
-                        .interpolationMethod(.catmullRom)
+                        .interpolationMethod(.monotone)
 
                         PointMark(
                             x: .value("Date", item.date),
@@ -1424,15 +1429,17 @@ struct SectionCard<Content: View>: View {
             HStack(spacing: 8) {
                 Image(systemName: icon)
                     .foregroundStyle(.blue)
+                    .accessibilityHidden(true)
                 Text(title)
                     .font(.headline)
             }
+            .accessibilityAddTraits(.isHeader)
 
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .padding(.horizontal)
     }
 }

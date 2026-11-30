@@ -196,7 +196,7 @@ struct DashboardView: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding()
-                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     } else {
                         ContentUnavailableView(
                             "No Swims Yet",
@@ -207,6 +207,7 @@ struct DashboardView: View {
                 }
                 .padding()
             }
+            .background(Color(.systemGroupedBackground))
             .navigationDestination(for: SwimSession.self) { session in
                 SessionDetailView(session: session)
             }
@@ -431,7 +432,7 @@ struct DashboardView: View {
         }
         .frame(maxWidth: .infinity)
         .padding()
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
 }
@@ -554,7 +555,7 @@ struct HealthKitImportSheet: View {
                             .foregroundStyle(.secondary)
                     }
                     .padding(24)
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
             }
             .alert("Import Complete", isPresented: $bulkImportDone) {
@@ -932,7 +933,7 @@ struct StatCard: View {
         }
         .frame(maxWidth: .infinity)
         .padding()
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 

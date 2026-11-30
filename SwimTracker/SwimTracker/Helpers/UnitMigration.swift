@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 import SwiftData
 
 enum UnitMigration {
@@ -15,9 +16,9 @@ enum UnitMigration {
         do {
             try modelContext.save()
             UserDefaults.standard.set(true, forKey: didMigrateKey)
-            print("[UnitMigration] Completed meters → yards migration")
+            AppLog.general.debug("Completed meters → yards migration")
         } catch {
-            print("[UnitMigration] Save failed: \(error.localizedDescription)")
+            AppLog.general.debug("Save failed: \(error.localizedDescription)")
         }
     }
 
@@ -55,7 +56,7 @@ enum UnitMigration {
                 session.detailedData = data
             }
         }
-        print("[UnitMigration] Converted \(sessions.count) swim sessions")
+        AppLog.general.debug("Converted \(sessions.count) swim sessions")
     }
 
     private static func migrateWorkouts(modelContext: ModelContext) {
@@ -75,7 +76,7 @@ enum UnitMigration {
                 )
             }
         }
-        print("[UnitMigration] Converted \(workouts.count) workouts")
+        AppLog.general.debug("Converted \(workouts.count) workouts")
     }
 
     private static func migrateEnduranceTargets(modelContext: ModelContext) {
@@ -85,6 +86,6 @@ enum UnitMigration {
         for target in targets {
             target.targetDistance *= metersToYards
         }
-        print("[UnitMigration] Converted \(targets.count) endurance targets")
+        AppLog.general.debug("Converted \(targets.count) endurance targets")
     }
 }

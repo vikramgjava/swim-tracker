@@ -33,6 +33,12 @@ struct ContentView: View {
             UnitMigration.migrateIfNeeded(modelContext: modelContext)
             APIKeyStore.migrateFromUserDefaults()
             SeasonPlanStore.ensurePlan(modelContext, profile: ProfileStore.shared.profile)
+            #if DEBUG
+            DemoData.seedIfRequested(modelContext)
+            if let tab = ProcessInfo.processInfo.environment["START_TAB"].flatMap(AppTab.init(rawValue:)) {
+                router.selectedTab = tab
+            }
+            #endif
             NotificationService.shared.activate()
             await refreshInBackground()
         }

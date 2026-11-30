@@ -14,6 +14,7 @@ struct UpcomingView: View {
     @State private var completionDate: Date = .now
     @State private var completionDuration: Double = 30
     @State private var showSettings = false
+    @State private var saveError: String?
 
     var body: some View {
         NavigationStack {
@@ -77,6 +78,11 @@ struct UpcomingView: View {
                 }
             }
             .sheet(isPresented: $showSettings) { SettingsView() }
+            .alert("Couldn't Save", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(saveError ?? "")
+            }
             .sheet(item: $selectedWorkout) { workout in
                 WorkoutDetailSheet(
                     workout: workout,
@@ -112,6 +118,12 @@ struct UpcomingView: View {
             workoutId: workout.id.uuidString
         )
         modelContext.insert(session)
+        do {
+            try modelContext.save()
+            Haptics.success()
+        } catch {
+            saveError = error.localizedDescription
+        }
     }
 
     private func parseDifficulty(from effortLevel: String) -> Int {
@@ -176,10 +188,8 @@ struct WorkoutDetailSheet: View {
                 Section("Mark Complete") {
                     DatePicker("Date", selection: $completionDate, displayedComponents: .date)
 
-                    VStack(alignment: .leading) {
-                        Text("Duration: \(Int(completionDuration)) minutes")
-                        Slider(value: $completionDuration, in: 5...180, step: 5)
-                    }
+                    NumberRow(title: "Time", value: Binding(get: { Int(completionDuration) }, set: { completionDuration = Double($0) }),
+                              unit: "min", step: 5, range: 1...600)
 
                     Button {
                         onComplete()
@@ -223,9 +233,14 @@ struct WorkoutCard: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Image(systemName: "checkmark.circle")
-                    .font(.title2)
-                    .foregroundStyle(.green)
+                if workout.shortVersion != nil {
+                    Text("25-min option")
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .background(Color.accentColor.opacity(0.12), in: Capsule())
+                        .foregroundStyle(Color.accentColor)
+                }
             }
 
             // Stats row
@@ -235,20 +250,13 @@ struct WorkoutCard: View {
                 Label(workout.effortLevel, systemImage: "flame.fill")
             }
             .font(.caption.bold())
-            .foregroundStyle(.blue)
+            .foregroundStyle(Color.accentColor)
 
-            // Chevron hint
-            HStack {
-                Spacer()
-                Text("Tap for details")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
-                Image(systemName: "chevron.right")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
-            }
         }
         .padding(.vertical, 8)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Shows the sets and lets you mark it complete")
     }
 }
 

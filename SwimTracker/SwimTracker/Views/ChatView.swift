@@ -29,12 +29,16 @@ struct ChatView: View {
     @State private var workoutCardStatus: WorkoutCardStatus? = nil
     @State private var cardWorkouts: [Workout] = []
     @State private var selectedOptionIndices: [UUID: Int] = [:]
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         NavigationStack {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(spacing: 12) {
+                        if messages.isEmpty && !service.isLoading {
+                            coachWelcome
+                        }
                         ForEach(messages) { message in
                             MessageBubble(
                                 message: message,
@@ -115,6 +119,7 @@ struct ChatView: View {
                                 Image(systemName: "figure.open.water.swim")
                                     .font(.title3)
                             }
+                            .accessibilityLabel("Share my last swim with the coach")
                             .disabled(sessions.isEmpty || service.isLoading)
 
                             TextField("Ask your coach...", text: $messageText, axis: .vertical)
@@ -130,6 +135,7 @@ struct ChatView: View {
                                 Image(systemName: "arrow.up.circle.fill")
                                     .font(.title2)
                             }
+                            .accessibilityLabel("Send")
                             .disabled(messageText.trimmingCharacters(in: .whitespaces).isEmpty || service.isLoading)
                         }
                         .padding()
@@ -202,6 +208,7 @@ struct ChatView: View {
                     onAccept: {
                         do {
                             try service.acceptWorkouts(modelContext: modelContext)
+                            Haptics.success()
                             withAnimation {
                                 workoutCardStatus = .accepted
                             }
@@ -235,6 +242,55 @@ struct ChatView: View {
                 .presentationDetents([.large])
             }
         }
+    }
+
+    // MARK: - Welcome
+
+    private var coachWelcome: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Label("Your coach", systemImage: "figure.pool.swim")
+                .font(.title3.weight(.semibold))
+            Text("The coach knows your season plan, your swims and your strength days. Ask anything, or start with one of these:")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            if !APIKeyStore.hasKey {
+                Button {
+                    showSettings = true
+                } label: {
+                    Label("Add your Anthropic API key in Settings", systemImage: "key.fill")
+                        .font(.subheadline.weight(.semibold))
+                }
+                .buttonStyle(.borderedProminent)
+            }
+            ForEach(starterPrompts, id: \.self) { prompt in
+                Button {
+                    sendQuickAction(prompt)
+                } label: {
+                    HStack {
+                        Text(prompt)
+                            .multilineTextAlignment(.leading)
+                        Spacer()
+                        Image(systemName: "arrow.up.right")
+                            .foregroundStyle(.secondary)
+                    }
+                    .font(.subheadline)
+                    .padding(12)
+                    .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .disabled(!APIKeyStore.hasKey)
+            }
+        }
+        .padding()
+    }
+
+    private var starterPrompts: [String] {
+        [
+            "Plan my first week back in the pool",
+            "How do I keep swimming from getting boring?",
+            "Walk me through my season plan",
+            "Should I join a masters group?"
+        ]
     }
 
     // MARK: - Quick Actions Bar
@@ -274,9 +330,11 @@ struct ChatView: View {
                 Image(systemName: icon)
                     .font(.subheadline)
                     .foregroundStyle(color)
-                Text(label)
-                    .font(.subheadline.bold())
-                    .foregroundStyle(.primary)
+                if !dynamicTypeSize.isAccessibilitySize {
+                    Text(label)
+                        .font(.subheadline.bold())
+                        .foregroundStyle(.primary)
+                }
                 if count > 0 {
                     Text("(\(count))")
                         .font(.subheadline)
@@ -284,10 +342,11 @@ struct ChatView: View {
                 }
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 40)
+            .frame(minHeight: 40)
             .background(Color(.systemGray6), in: RoundedRectangle(cornerRadius: 10))
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(count > 0 ? "\(label), \(count)" : label)
         .scaleEffect(pressedAction == id ? 0.95 : 1.0)
         .animation(.easeInOut(duration: 0.1), value: pressedAction)
         .simultaneousGesture(

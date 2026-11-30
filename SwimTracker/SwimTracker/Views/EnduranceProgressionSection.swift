@@ -183,7 +183,7 @@ struct EnduranceProgressionSection: View {
                         )
                         .foregroundStyle(.purple)
                         .lineStyle(StrokeStyle(lineWidth: 3))
-                        .interpolationMethod(.catmullRom)
+                        .interpolationMethod(.monotone)
 
                         PointMark(
                             x: .value("Week", point.id),
@@ -199,7 +199,7 @@ struct EnduranceProgressionSection: View {
                         .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
                         .annotation(position: .top, alignment: .center) {
                             Text("Now")
-                                .font(.system(size: 9, weight: .bold))
+                                .font(.system(.caption2, weight: .bold))
                                 .foregroundStyle(.blue)
                         }
                 }
@@ -220,7 +220,7 @@ struct EnduranceProgressionSection: View {
                                     Text("W\(week)")
                                         .font(.caption2)
                                     Text(fmt.string(from: weekDate))
-                                        .font(.system(size: 8))
+                                        .font(.caption2)
                                         .foregroundStyle(.secondary)
                                 }
                             }
@@ -241,6 +241,8 @@ struct EnduranceProgressionSection: View {
                     }
                 }
                 .frame(height: 200)
+                .accessibilityLabel("Endurance progression chart: planned and actual longest continuous swim per week")
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
 
                 // Current status summary
                 HStack(spacing: 0) {
@@ -366,7 +368,7 @@ struct EnduranceProgressionSection: View {
     private func weekCardHeader(point: EnduranceChartPoint, isCurrent: Bool, isPast: Bool) -> some View {
         HStack {
             Text("W\(point.id)  \(formatWeekRange(point.weekStart, point.weekEnd))")
-                .font(.system(size: 12, weight: .semibold))
+                .font(.system(.caption, weight: .semibold))
                 .foregroundStyle(isCurrent ? .purple : .primary)
             Spacer()
             weekStatusIcon(point: point, isCurrent: isCurrent, isPast: isPast)
@@ -377,22 +379,22 @@ struct EnduranceProgressionSection: View {
     private func weekStatusIcon(point: EnduranceChartPoint, isCurrent: Bool, isPast: Bool) -> some View {
         if isCurrent {
             Text("\u{1F3CA}")
-                .font(.system(size: 12))
+                .font(.caption)
         } else if isPast {
             if let actual = point.actual, actual >= point.adaptivePlan {
                 Text("\u{2705}")
-                    .font(.system(size: 12))
+                    .font(.caption)
             } else if point.actual != nil {
                 Text("\u{26A0}\u{FE0F}")
-                    .font(.system(size: 12))
+                    .font(.caption)
             } else {
                 Text("\u{2014}")
-                    .font(.system(size: 12))
+                    .font(.caption)
                     .foregroundStyle(.tertiary)
             }
         } else {
             Text("\u{1F4C5}")
-                .font(.system(size: 12))
+                .font(.caption)
         }
     }
 
@@ -432,11 +434,11 @@ struct EnduranceProgressionSection: View {
     private func weekDetailRow(label: String, value: String, valueColor: Color) -> some View {
         HStack {
             Text(label)
-                .font(.system(size: 11))
+                .font(.caption)
                 .foregroundStyle(.secondary)
             Spacer()
             Text(value)
-                .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                .font(.system(.caption, weight: .semibold).monospacedDigit())
                 .foregroundStyle(valueColor)
         }
     }

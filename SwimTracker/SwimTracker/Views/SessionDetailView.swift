@@ -16,6 +16,10 @@ struct SessionDetailView: View {
     @State private var isAnalyzing = false
     @State private var service = AnthropicService()
     @State private var showAnalysisError = false
+    @State private var analysisErrorText = ""
+    @State private var editReasons: Set<StopReason> = []
+    @State private var editOpenWater = false
+    @State private var editWaterTemp: Int?
 
     // Edit state
     @State private var editDate: Date = .now
@@ -107,25 +111,10 @@ struct SessionDetailView: View {
         .alert("Analysis Unavailable", isPresented: $showAnalysisError) {
             Button("OK", role: .cancel) { }
         } message: {
-            Text("Unable to analyze this workout. Check your API key in Settings and try again.")
+            Text(analysisErrorText.isEmpty ? "Unable to analyze this workout. Check your API key in Settings and try again." : analysisErrorText)
         }
         .onAppear {
             loadLinkedWorkout()
-            // Debug: verify detailedData is loading
-            print("[SessionDetail] Opening session: \(session.date.formatted(date: .abbreviated, time: .omitted)), distance=\(Int(session.distance))yd")
-            print("[SessionDetail] healthKitId=\(session.healthKitId ?? "nil")")
-            print("[SessionDetail] detailedDataJSON exists=\(session.detailedDataJSON != nil)")
-            if let data = session.detailedData {
-                print("[SessionDetail] detailedData decoded OK: \(data.sets.count) sets, longestContinuous=\(data.effectiveLongestContinuousDistance)yd")
-                for (i, set) in data.sets.enumerated() {
-                    print("[SessionDetail]   Set \(i+1): \(Int(set.totalDistance))yd, \(set.laps.count) laps, SWOLF=\(set.averageSWOLF.map { String(Int($0)) } ?? "N/A"), pace=\(set.averagePace.map { formatPace($0) } ?? "N/A"), HR=\(set.averageHeartRate.map { "\($0)" } ?? "N/A")")
-                }
-            } else {
-                print("[SessionDetail] detailedData is nil! JSON present=\(session.detailedDataJSON != nil)")
-                if let json = session.detailedDataJSON {
-                    print("[SessionDetail] JSON preview: \(String(json.prefix(200)))")
-                }
-            }
         }
     }
 
@@ -419,24 +408,27 @@ struct SessionDetailView: View {
         Section("Session Details") {
             DatePicker("Date", selection: $editDate, displayedComponents: .date)
 
-            VStack(alignment: .leading) {
-                Text("Distance: \(Int(editDistance)) yards")
-                Slider(value: $editDistance, in: 100...3500, step: 25)
-            }
+            NumberRow(title: "Distance", value: Binding(get: { Int(editDistance) }, set: { editDistance = Double($0) }),
+                      unit: "yd", step: 25, range: 25...20_000)
+            NumberRow(title: "Time", value: Binding(get: { Int(editDuration) }, set: { editDuration = Double($0) }),
+                      unit: "min", step: 5, range: 1...600)
+        }
 
-            VStack(alignment: .leading) {
-                Text("Duration: \(Int(editDuration)) minutes")
-                Slider(value: $editDuration, in: 5...180, step: 5)
+        Section {
+            Toggle("Open water", isOn: $editOpenWater.animation())
+            if editOpenWater {
+                OptionalNumberRow(title: "Water temperature", value: $editWaterTemp, unit: "°F", placeholder: "Optional")
             }
         }
 
-        Section("Difficulty (1-10)") {
-            Picker("Difficulty", selection: $editDifficulty) {
-                ForEach(1...10, id: \.self) { level in
-                    Text("\(level)").tag(level)
-                }
+        Section {
+            Stepper(value: $editDifficulty, in: 1...10) {
+                LabeledContent("How hard did it feel?", value: "\(editDifficulty)/10")
             }
-            .pickerStyle(.segmented)
+        }
+
+        Section("What made you stop or rest?") {
+            StopReasonPicker(selection: $editReasons)
         }
 
         Section("Notes") {
@@ -461,6 +453,9 @@ struct SessionDetailView: View {
         editDuration = session.duration
         editDifficulty = session.difficulty
         editNotes = session.notes
+        editReasons = StopReason.parse(session.stopReason)
+        editOpenWater = session.isOpenWaterSwim
+        editWaterTemp = session.waterTemperatureF.map { Int($0) }
         isEditing = true
     }
 
@@ -470,6 +465,16 @@ struct SessionDetailView: View {
         session.duration = editDuration
         session.difficulty = editDifficulty
         session.notes = editNotes
+        session.stopReason = StopReason.encode(editReasons)
+        session.isOpenWater = editOpenWater
+        session.waterTemperatureF = editOpenWater ? editWaterTemp.map(Double.init) : nil
+        do {
+            try modelContext.save()
+            Haptics.success()
+        } catch {
+            analysisErrorText = "Couldn't save changes: \(error.localizedDescription)"
+            showAnalysisError = true
+        }
         isEditing = false
     }
 
@@ -487,14 +492,13 @@ struct SessionDetailView: View {
                 if let analysis {
                     session.analysis = analysis
                     showingAnalysis = true
-                    print("[SessionDetail] Analysis complete: score=\(analysis.performanceScore)")
                 } else {
-                    print("[SessionDetail] Analysis returned nil")
+                    analysisErrorText = ""
                     showAnalysisError = true
                 }
             } catch {
                 isAnalyzing = false
-                print("[SessionDetail] Failed to analyze workout: \(error.localizedDescription)")
+                analysisErrorText = error.localizedDescription
                 showAnalysisError = true
             }
         }

@@ -99,7 +99,7 @@ struct InsightsSheetView: View {
         VStack(spacing: 20) {
             Spacer()
             Image(systemName: "sparkles")
-                .font(.system(size: 48))
+                .font(.largeTitle)
                 .foregroundStyle(.purple.opacity(0.5))
             Text("Keep Training!")
                 .font(.title3.bold())

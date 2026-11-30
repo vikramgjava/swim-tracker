@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 import HealthKit
 
 @MainActor @Observable
@@ -98,15 +99,15 @@ class HealthKitManager {
                 end: workout.endDate.addingTimeInterval(1800)
             )
             guard let sample = samples.first else {
-                print("[HealthKit] No effort score found for workout on \(workout.startDate.formatted())")
+                AppLog.general.debug("No effort score found for workout on \(workout.startDate.formatted())")
                 return nil
             }
             let effort = Int(sample.quantity.doubleValue(for: .appleEffortScore()))
             let mapped = max(1, min(10, effort))
-            print("[HealthKit] Effort score found: \(effort) → difficulty \(mapped)")
+            AppLog.general.debug("Effort score found: \(effort) → difficulty \(mapped)")
             return mapped
         } else {
-            print("[HealthKit] Effort score not available (requires iOS 18+)")
+            AppLog.general.debug("Effort score not available (requires iOS 18+)")
             return nil
         }
     }
@@ -166,7 +167,7 @@ class HealthKitManager {
                 averageHeartRate: avgHR,
                 maxHeartRate: maxHR
             )
-            print("[HealthKit] Fallback: no distance samples, single set. totalDistance=\(Int(totalDist))yd, longestContinuousDistance=\(Int(totalDist))yd")
+            AppLog.general.debug("Fallback: no distance samples, single set. totalDistance=\(Int(totalDist))yd, longestContinuousDistance=\(Int(totalDist))yd")
             return WorkoutDetailedData(
                 sets: [set],
                 totalDistance: totalDist,
@@ -261,9 +262,9 @@ class HealthKitManager {
         let maxHR = allHRValues.max()
 
         let longestContinuousDistance = sets.map(\.totalDistance).max() ?? totalDistance
-        print("[HealthKit] Workout details: \(sets.count) sets, totalDistance=\(Int(totalDistance))yd, longestContinuousDistance=\(Int(longestContinuousDistance))yd")
+        AppLog.general.debug("Workout details: \(sets.count) sets, totalDistance=\(Int(totalDistance))yd, longestContinuousDistance=\(Int(longestContinuousDistance))yd")
         for (i, set) in sets.enumerated() {
-            print("[HealthKit]   Set \(i+1): \(Int(set.totalDistance))yd, \(set.laps.count) laps, SWOLF=\(set.averageSWOLF.map { String(Int($0)) } ?? "N/A"), stroke=\(set.strokeType)")
+            AppLog.general.debug("  Set \(i+1): \(Int(set.totalDistance))yd, \(set.laps.count) laps, SWOLF=\(set.averageSWOLF.map { String(Int($0)) } ?? "N/A"), stroke=\(set.strokeType)")
         }
 
         return WorkoutDetailedData(

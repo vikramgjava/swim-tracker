@@ -89,7 +89,7 @@ struct WorkoutAnalysisView: View {
 
                 VStack(spacing: 2) {
                     Text("\(analysis.performanceScore)")
-                        .font(.system(size: 44, weight: .bold, design: .rounded))
+                        .font(.system(.largeTitle, design: .rounded, weight: .bold))
                         .foregroundStyle(scoreColor)
                     Text(scoreLabel)
                         .font(.caption2.bold())

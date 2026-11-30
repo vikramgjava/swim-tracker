@@ -75,7 +75,7 @@ struct WorkoutsSheetView: View {
         VStack(spacing: 20) {
             Spacer()
             Image(systemName: "calendar.badge.plus")
-                .font(.system(size: 48))
+                .font(.largeTitle)
                 .foregroundStyle(.secondary)
             Text("No Workouts Scheduled")
                 .font(.title3.bold())

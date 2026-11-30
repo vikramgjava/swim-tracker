@@ -58,6 +58,8 @@
 		B18BD9F8563725FABB0AE6E4 /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B08BD9F8563725FABB0AE6E4 /* NotificationService.swift */; };
 		B154EED213B934FB804221F7 /* AutoImportService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B054EED213B934FB804221F7 /* AutoImportService.swift */; };
 		B1241BE30EE5FF9C08F90F01 /* ConsistencyCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0241BE30EE5FF9C08F90F01 /* ConsistencyCard.swift */; };
+		B1A4F31433954C85E75842AC /* AppLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0A4F31433954C85E75842AC /* AppLog.swift */; };
+		B144C01D023F99B06184C58B /* DemoData.swift in Sources */ = {isa = PBXBuildFile; fileRef = B044C01D023F99B06184C58B /* DemoData.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -125,6 +127,8 @@
 		B08BD9F8563725FABB0AE6E4 /* NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
 		B054EED213B934FB804221F7 /* AutoImportService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoImportService.swift; sourceTree = "<group>"; };
 		B0241BE30EE5FF9C08F90F01 /* ConsistencyCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsistencyCard.swift; sourceTree = "<group>"; };
+		B0A4F31433954C85E75842AC /* AppLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLog.swift; sourceTree = "<group>"; };
+		B044C01D023F99B06184C58B /* DemoData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoData.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -250,6 +254,8 @@
 		A1B2C3D400000027 /* Helpers */ = {
 			isa = PBXGroup;
 			children = (
+				B044C01D023F99B06184C58B /* DemoData.swift */,
+				B0A4F31433954C85E75842AC /* AppLog.swift */,
 				B0ED41AD1682FB383F2F908D /* Haptics.swift */,
 				B067F3ACD525D5B7C9EFCDBB /* KeychainStore.swift */,
 				A1B2C3D40000000D /* WorkoutSeeder.swift */,
@@ -369,6 +375,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B144C01D023F99B06184C58B /* DemoData.swift in Sources */,
+				B1A4F31433954C85E75842AC /* AppLog.swift in Sources */,
 				B1241BE30EE5FF9C08F90F01 /* ConsistencyCard.swift in Sources */,
 				B154EED213B934FB804221F7 /* AutoImportService.swift in Sources */,
 				B18BD9F8563725FABB0AE6E4 /* NotificationService.swift in Sources */,
