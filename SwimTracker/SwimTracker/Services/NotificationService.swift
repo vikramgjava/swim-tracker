@@ -54,7 +54,7 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
     /// Replaces all workout reminders and the weekly check-in to match the profile.
     private var generation = 0
 
-    func reschedule(workouts: [WorkoutReminder], profile: AthleteProfile, now: Date = .now) async {
+    func reschedule(workouts: [WorkoutReminder], profile: AthleteProfile, weeklySummary: String? = nil, now: Date = .now) async {
         // Only the newest call may add reminders; an older call that resumes later stops quietly.
         generation += 1
         let mine = generation
@@ -89,8 +89,8 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
 
         if profile.weeklyCheckInEnabled {
             let content = UNMutableNotificationContent()
-            content.title = "Weekly check-in"
-            content.body = "How did this week go? Tap to tell the coach and plan next week."
+            content.title = "Your week in review"
+            content.body = (weeklySummary.map { $0 + " " } ?? "") + "Tap for the recap and next week's swims."
             content.sound = .default
             content.userInfo = ["tab": AppTab.coach.rawValue, "prompt": Self.weeklyCheckInPrompt]
             var comps = DateComponents()

@@ -10,6 +10,7 @@ struct CoachContext {
     var strengthSessions: [StrengthSession] = []
     var timeTrials: [(date: Date, distance: Double, minutes: Double)] = []
     var projection: EnduranceProjection? = nil
+    var readiness: [ReadinessItem] = []
 }
 
 struct CoachNoteSnapshot {
@@ -127,6 +128,9 @@ enum CoachPromptBuilder {
         }
         for t in c.timeTrials.suffix(3) {
             s += "- Timed test \(iso(t.date)): \(Int(t.distance)) yd in \(formatMinutes(t.minutes)) (\(formatPace(t.minutes / (t.distance / 100)))/100yd)\n"
+        }
+        if !c.readiness.isEmpty {
+            s += "- Race readiness: " + c.readiness.map { "\($0.title) \($0.done ? "done" : "not yet")" }.joined(separator: "; ") + "\n"
         }
         s += "- Missed-week rule result: \(m.advice.summary)"
         if let sug = m.suggestedLongSwim { s += " Suggested long swim: about \(Int(sug)) yd." }

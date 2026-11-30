@@ -265,3 +265,38 @@ struct RecordsCard: View {
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
+
+
+struct BadgesCard: View {
+    let badges: [Badge]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("Badges", systemImage: "rosette")
+                .font(.headline)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 10)], spacing: 10) {
+                ForEach(badges) { b in
+                    VStack(spacing: 4) {
+                        Image(systemName: b.systemImage)
+                            .font(.title2)
+                            .foregroundStyle(b.earnedOn != nil ? Color.accentColor : Color.secondary.opacity(0.35))
+                        Text(b.title)
+                            .font(.caption2.weight(.semibold))
+                            .multilineTextAlignment(.center)
+                            .foregroundStyle(b.earnedOn != nil ? .primary : .secondary)
+                        if let d = b.earnedOn {
+                            Text(d.formatted(.dateTime.month(.abbreviated).day()))
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(b.earnedOn.map { "\(b.title), earned \($0.formatted(date: .abbreviated, time: .omitted))" } ?? "\(b.title), not earned yet")
+                }
+            }
+        }
+        .padding()
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+}

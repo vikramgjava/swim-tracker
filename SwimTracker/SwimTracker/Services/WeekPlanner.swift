@@ -93,14 +93,20 @@ enum WeekPlanner {
             } else {
                 kind = .steady
             }
-            out.append(make(kind: kind, date: date, long: long, level: level, pool: pool, skill: skill,
+            out.append(make(kind: kind, date: date, long: long, level: level, pool: pool, skill: skill, week: weekNumber,
                             returning: returning, lighter: lighter, short: shortSessions, phase: phase))
         }
         return out
     }
 
-    private static func make(kind: PlannedSwim.Kind, date: Date, long: Int, level: Double, pool: Int, skill: String,
+    /// Every fourth week (the lighter one) the long swim and the steady swim become test swims.
+    static func isTestWeek(_ week: Int) -> Bool { week > 0 && (week + 1) % 4 == 0 }
+
+    static let testPrefix = "Test: "
+
+    private static func make(kind: PlannedSwim.Kind, date: Date, long: Int, level: Double, pool: Int, skill: String, week: Int,
                              returning: Bool, lighter: Bool, short: Bool, phase: PhaseKind) -> PlannedSwim {
+        let testWeek = !returning && isTestWeek(week) && phase != .taper
         let p = pool
         func r(_ y: Double) -> Int { round(y, to: p) }
         let warm = r(short ? 150 : 200)
@@ -119,7 +125,20 @@ enum WeekPlanner {
                        ("Cool Down", 1, cool, 0, "Easy, choice of stroke")],
                 shortVersion: "\(r(100)) easy, 4x\(r(50)) drill with 20 s rest, 4x\(r(50)) smooth with 20 s rest, \(r(50)) easy (about 25 min).",
                 notes: "Skill goal: \(skill). Stop anytime it stops feeling good; quality over yards.")
+        case .steady where testWeek:
+            let d = level >= 1000 ? 1000 : 500
+            return PlannedSwim(
+                date: date, kind: .steady, title: "\(testPrefix)timed \(d) yd", focus: "Timed test",
+                effort: "7/10", skill: "Even pace from start to finish",
+                sets: [("Warm-up", 1, r(300), 0, "Easy, with 4x25 building speed at the end"),
+                       ("Main", 1, d, 0, "Steady and even, as fast as you can hold. Note the time."),
+                       ("Cool Down", 1, r(200), 0, "Easy")],
+                shortVersion: "\(r(200)) easy, then the \(d) yd test, \(r(50)) easy.",
+                notes: "Monthly test swim. Log it with the exact time; it updates your pace and mile projection.")
         case .steady:
+            if !returning && week % 5 != 0 {
+                return variedSteady(date: date, level: level, warm: warm, cool: cool, format: week % 5, lighter: lighter, r: r)
+            }
             let rep = returning ? r(50) : (level >= 800 ? r(200) : (level >= 400 ? r(150) : r(100)))
             let total = returning ? Double(r(400)) : max(level * (lighter ? 0.9 : 1.2), 400)
             let reps = max(Int((total / Double(rep)).rounded()), 3)
@@ -131,6 +150,16 @@ enum WeekPlanner {
                        ("Cool Down", 1, cool, 0, "Easy")],
                 shortVersion: "\(r(100)) easy, then as many \(rep)s as fit in 15 minutes with 25 s rest, \(r(50)) easy.",
                 notes: "Pick a pace you could hold for all of them. Even beats fast.")
+        case .long where testWeek:
+            let target = r(level * 1.2)
+            return PlannedSwim(
+                date: date, kind: .long, title: "\(testPrefix)longest continuous", focus: "Long swim",
+                effort: "5-6/10", skill: "Relaxed, steady breathing",
+                sets: [("Warm-up", 1, r(200), 0, "Easy"),
+                       ("Main", 1, target, 0, "Swim as far as you can without stopping at an easy pace. Stop when form breaks; log the distance."),
+                       ("Cool Down", 1, r(100), 0, "Easy")],
+                shortVersion: "\(r(100)) easy, then go as far as you can in 20 minutes without stopping.",
+                notes: "Monthly longest-swim test. Your plan and projection recalibrate from the result.")
         case .long:
             let minutes = Int((Double(long) / 100 * 2.3).rounded())
             let main = returning ? r(Double(long)) : long
@@ -138,11 +167,46 @@ enum WeekPlanner {
                 date: date, kind: .long, title: returning ? "First longer swim" : "Long swim: \(minutes) min",
                 focus: "Long swim", effort: "5/10", skill: "Relaxed rhythm, long exhale",
                 sets: [("Warm-up", 1, r(150), 0, "Easy"),
-                       ("Main", 1, main, 0, "About \(minutes) minutes without stopping. Slow is fine; stopping to breathe at the wall is fine if needed."),
+                       ("Main", 1, main, 0, "About \(minutes) minutes without stopping. Slow is fine; stopping to breathe at the wall is fine if needed." + (week % 2 == 0 && !returning ? " Try a negative split: second half a touch faster." : "")),
                        ("Cool Down", 1, cool, 0, "Easy backstroke or choice")],
                 shortVersion: "\(r(100)) easy, then one continuous swim of 15 minutes, \(r(50)) easy.",
                 notes: phase == .openWater ? "Long swim day. If you have a supervised group open water swim this week, it can replace this." : "Long swim day: the main endurance builder. Note what made you stop, if anything.")
         }
+    }
+
+    /// Steady swims in varied formats so the week doesn't feel like grinding laps.
+    private static func variedSteady(date: Date, level: Double, warm: Int, cool: Int, format: Int, lighter: Bool,
+                                     r: (Double) -> Int) -> PlannedSwim {
+        let scale = level >= 700 ? 2.0 : 1.0
+        var sets: [(type: String, reps: Int, distance: Int, rest: Int, cue: String)] = [("Warm-up", 1, warm, 0, "Easy")]
+        let title: String
+        let note: String
+        switch format {
+        case 1:
+            title = "Pyramid"
+            for d in [50.0, 100, 150, 100, 50] { sets.append(("Main", 1, r(d * scale), 20, "Up the pyramid steady, down it a touch quicker")) }
+            note = "Pyramid: each step is one swim with 20 s rest."
+        case 2:
+            title = "Ladder"
+            for d in [50.0, 100, 150, 200] { sets.append(("Main", 1, r(d * scale), 20, "Same easy pace as the swims get longer")) }
+            note = "Ladder: the swims get longer; keep the pace the same."
+        case 3:
+            title = "Descending rest"
+            let rep = r(scale * 100)
+            let reps = max(Int((level * (lighter ? 0.9 : 1.2) / Double(rep)).rounded()), 4)
+            sets.append(("Main", reps, rep, 30, "Rest 30 s, then 25, 20, 15… as the set goes on"))
+            note = "Same distance each time, less rest each time. Stop shortening the rest if form slips."
+        default:
+            title = "Broken swim"
+            let total = r(level * 0.9)
+            sets.append(("Main", 1, total, 0, "Swim it as one piece, but rest 10 s at every \(r(100)) yd"))
+            note = "Broken swim: feels like a long swim, with tiny breaks. Next time, drop a break."
+        }
+        sets.append(("Cool Down", 1, cool, 0, "Easy"))
+        return PlannedSwim(date: date, kind: .steady, title: title, focus: "Steady intervals", effort: "5-6/10",
+                           skill: "Even pacing", sets: sets,
+                           shortVersion: "\(r(100)) easy, half the main set, \(r(50)) easy.",
+                           notes: note)
     }
 
     // MARK: - Store

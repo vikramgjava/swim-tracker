@@ -143,6 +143,7 @@ struct DashboardView: View {
                         if !records.isEmpty {
                             RecordsCard(records: records)
                         }
+                        BadgesCard(badges: Badges.compute(swims: sessions.map(MilestoneSwim.init), weeks: snapshot.metrics.seasonWeeks))
                     }
 
                     // HealthKit import banner

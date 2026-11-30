@@ -86,6 +86,29 @@ struct UpcomingView: View {
                 } header: {
                     Text("Season Plan")
                 }
+
+                Section {
+                    let items = RaceReadiness.items(swims: sessions.map(MilestoneSwim.init), profile: profile, phases: phases.map(\.snapshot))
+                    ForEach(items) { item in
+                        HStack(alignment: .top, spacing: 10) {
+                            Image(systemName: item.done ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle(item.done ? .green : .secondary)
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.title)
+                                Text(item.detail)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityValue(item.done ? "done" : "not yet")
+                    }
+                } header: {
+                    Text("Race Readiness")
+                } footer: {
+                    Text("Built from your logged swims. Open water always with a group or supervision.")
+                }
             }
             .listStyle(.insetGrouped)
             .navigationTitle("Plan")

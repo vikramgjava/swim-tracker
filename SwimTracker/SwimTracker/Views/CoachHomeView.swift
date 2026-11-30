@@ -27,6 +27,9 @@ struct CoachHomeView: View {
                     let next = allWorkouts.first { !$0.isCompleted && $0.scheduledDate >= today }
 
                     verdictCard(snapshot)
+                    if let recap = weeklyRecap(snapshot), recap.swims > 0 || snapshot.metrics.completeWeeks > 0 {
+                        WeeklyRecapCard(recap: recap)
+                    }
                     NextSwimCard(workout: next) {
                         try? PlanActions.generateWeek(in: modelContext, sessions: Array(sessions), workouts: allWorkouts, phases: phases)
                     }
@@ -59,6 +62,16 @@ struct CoachHomeView: View {
             .onAppear(perform: openChatIfPrompted)
             .onChange(of: AppRouter.shared.pendingCoachPrompt) { openChatIfPrompted() }
         }
+    }
+
+    private func weeklyRecap(_ snap: ProgressSnapshot) -> WeeklyRecap? {
+        let records = PersonalRecords.compute(swims: sessions.map { s in
+            PersonalRecords.Swim(date: s.date, distance: s.distance, minutes: s.duration, longest: s.longestContinuousDistance,
+                                 setPaces: (s.detailedData?.sets ?? []).map { (distance: $0.totalDistance, seconds: $0.totalDuration) })
+        }, weeks: snap.metrics.seasonWeeks)
+        let weekEnd = Calendar.current.date(byAdding: .day, value: 7, to: SeasonCalendar.weekStart(for: .now)) ?? .now
+        let planned = allWorkouts.filter { !$0.isCompleted && $0.scheduledDate >= .now && $0.scheduledDate < weekEnd }.count
+        return WeeklyRecap.make(swims: sessions.map(MilestoneSwim.init), weeks: snap.metrics.seasonWeeks, records: records, plannedNextWeek: planned)
     }
 
     private func openChatIfPrompted() {
@@ -476,5 +489,36 @@ struct CoachKnowsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
+    }
+}
+
+
+struct WeeklyRecapCard: View {
+    let recap: WeeklyRecap
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("Last week")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Image(systemName: recap.kept ? "checkmark.seal.fill" : "exclamationmark.circle")
+                    .foregroundStyle(recap.kept ? .green : .orange)
+                    .accessibilityHidden(true)
+            }
+            Text(recap.headline)
+                .font(.headline)
+            ForEach(recap.lines.prefix(3), id: \.self) { line in
+                Text(line)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding()
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 }

@@ -613,7 +613,8 @@ struct ChatView: View {
             timeTrials: sessions.filter { $0.isTimeTrial == true }.sorted { $0.date < $1.date }
                 .map { (date: $0.date, distance: $0.distance, minutes: $0.duration) },
             projection: ProgressSnapshot.make(sessions: sessions.map(SessionPoint.init), workouts: allWorkouts.map(WorkoutPoint.init),
-                                              profile: profile, phases: phases.map(\.snapshot)).projection
+                                              profile: profile, phases: phases.map(\.snapshot)).projection,
+            readiness: RaceReadiness.items(swims: sessions.map(MilestoneSwim.init), profile: profile, phases: phases.map(\.snapshot))
         )
     }
 

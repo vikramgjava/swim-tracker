@@ -63,6 +63,10 @@ struct LogSwimView: View {
                 if let w = plannedWorkout, distance == 500 {
                     distance = w.actualTotalDistance
                     duration = WorkoutPurpose.estimatedMinutes(w)
+                    if w.title.hasPrefix(WeekPlanner.testPrefix + "timed") {
+                        isTimeTrial = true
+                        distance = w.sets.first { $0.type == "Main" }?.distance ?? distance
+                    }
                 }
             }
             .navigationTitle(plannedWorkout?.title ?? "Log Swim")

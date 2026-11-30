@@ -82,7 +82,19 @@ struct ContentView: View {
             NotificationService.WorkoutReminder(id: $0.id, date: $0.scheduledDate, title: $0.title,
                                                 distance: $0.actualTotalDistance, hasShortVersion: $0.shortVersion != nil)
         }
-        await NotificationService.shared.reschedule(workouts: reminders, profile: ProfileStore.shared.profile)
+        await NotificationService.shared.reschedule(workouts: reminders, profile: ProfileStore.shared.profile,
+                                                    weeklySummary: currentWeekSummary())
+    }
+
+    /// Headline for the Sunday notification: how the current week is going (it ends on Saturday).
+    private func currentWeekSummary() -> String? {
+        let sessions = (try? modelContext.fetch(FetchDescriptor<SwimSession>())) ?? []
+        let workouts = (try? modelContext.fetch(FetchDescriptor<Workout>())) ?? []
+        let profile = ProfileStore.shared.profile
+        let metrics = TrainingMetrics.compute(swimSessions: sessions, workouts: workouts, profile: profile)
+        let nextSunday = Calendar.current.date(byAdding: .day, value: 7, to: SeasonCalendar.weekStart(for: .now)) ?? .now
+        return WeeklyRecap.make(swims: sessions.map(MilestoneSwim.init), weeks: metrics.seasonWeeks, records: [],
+                                plannedNextWeek: 0, today: nextSunday)?.headline
     }
 
     private func showNextCheckIn() {
