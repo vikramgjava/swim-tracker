@@ -104,6 +104,7 @@
 		B109DF282E60E7C30D648481 /* CoachContextFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = B009DF282E60E7C30D648481 /* CoachContextFactory.swift */; };
 		B15E533E729BF929B085FAFE /* CoachTimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B05E533E729BF929B085FAFE /* CoachTimelineView.swift */; };
 		C0A8A54511BA6FB2B2C56A60 /* CoachTimelineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0254811371239505A721D44 /* CoachTimelineTests.swift */; };
+		B1C1E380B3F088504A9A9D23 /* CoachBackgroundTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0C1E380B3F088504A9A9D23 /* CoachBackgroundTransport.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -217,6 +218,7 @@
 		B009DF282E60E7C30D648481 /* CoachContextFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachContextFactory.swift; sourceTree = "<group>"; };
 		B05E533E729BF929B085FAFE /* CoachTimelineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachTimelineView.swift; sourceTree = "<group>"; };
 		C0254811371239505A721D44 /* CoachTimelineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachTimelineTests.swift; sourceTree = "<group>"; };
+		B0C1E380B3F088504A9A9D23 /* CoachBackgroundTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachBackgroundTransport.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -335,6 +337,7 @@
 		A1B2C3D400000026 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				B0C1E380B3F088504A9A9D23 /* CoachBackgroundTransport.swift */,
 				B009DF282E60E7C30D648481 /* CoachContextFactory.swift */,
 				B09F74F9D230333121921EFF /* CoachConversation.swift */,
 				B063FC546DB99556ADC8A1DF /* MonthlyProgress.swift */,
@@ -507,6 +510,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B1C1E380B3F088504A9A9D23 /* CoachBackgroundTransport.swift in Sources */,
 				B15E533E729BF929B085FAFE /* CoachTimelineView.swift in Sources */,
 				B109DF282E60E7C30D648481 /* CoachContextFactory.swift in Sources */,
 				B19F74F9D230333121921EFF /* CoachConversation.swift in Sources */,

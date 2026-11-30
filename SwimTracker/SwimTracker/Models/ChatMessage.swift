@@ -16,6 +16,8 @@ final class ChatMessage {
     var attempts: Int?
     var questionId: UUID?
     var proposalJSON: String?
+    /// An answer in progress handed to the background session (AnthropicService.Run as JSON).
+    var runJSON: String?
 
     init(content: String, isUser: Bool, timestamp: Date = .now) {
         self.id = UUID()

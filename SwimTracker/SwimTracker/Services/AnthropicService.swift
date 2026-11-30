@@ -352,24 +352,31 @@ final class AnthropicService {
 
     // MARK: - Chat
 
-    func sendMessage(
-        userContent: String,
-        conversationHistory: [ChatMessage],
-        swimContext: String,
-        coachContext: CoachContext,
-        modelContext: ModelContext
-    ) async throws -> String {
-        let apiKey = APIKeyStore.apiKey
-        guard !apiKey.isEmpty else { throw AnthropicError.missingAPIKey }
+    /// The state of one answer in progress: the conversation sent so far and what the coach has produced. Codable, so
+    /// an answer can continue in a background session after the app is suspended or relaunched.
+    struct Run: Codable {
+        var model: String
+        var system: String
+        var messagesJSON: Data
+        var round = 0
+        var finalText = ""
+        var reply: CoachReply?
+        var choices: [[String]] = []          // [title, detail]
+        var actions: [String] = []
+        var proposal: CoachProposal?
 
-        isLoading = true
-        errorMessage = nil
-        workoutsUpdated = false
-        lastActions = []
-        proposedWorkouts = []
-        streamingPreview = ""
-        defer { isLoading = false; streamingPreview = "" }
+        var messages: [[String: Any]] {
+            get { ((try? JSONSerialization.jsonObject(with: messagesJSON)) as? [[String: Any]]) ?? [] }
+            set { messagesJSON = (try? JSONSerialization.data(withJSONObject: newValue)) ?? Data("[]".utf8) }
+        }
+    }
 
+    /// The answer in progress (kept so the conversation can hand it to a background session).
+    private(set) var currentRun: Run?
+    /// The workout proposal of the last finished run.
+    private(set) var lastProposal: CoachProposal?
+
+    func startRun(userContent: String, conversationHistory: [ChatMessage], swimContext: String, coachContext: CoachContext) -> Run {
         var messages: [[String: Any]] = []
         for msg in conversationHistory.suffix(20) {
             // Strip internal formats so the model sees plain text.
@@ -379,21 +386,156 @@ final class AnthropicService {
         }
         let fullUserContent = swimContext.isEmpty ? userContent : "\(userContent)\n\n---\nCURRENT DATA:\n\(swimContext)"
         messages.append(["role": "user", "content": fullUserContent])
-        messages = mergeConsecutiveRoles(messages)
+        var run = Run(model: model, system: CoachPromptBuilder.systemPrompt(coachContext), messagesJSON: Data())
+        run.messages = mergeConsecutiveRoles(messages)
+        return run
+    }
 
-        let system = CoachPromptBuilder.systemPrompt(coachContext)
-        var finalText = ""
-        var choices: [OfferedChoice] = []
-        var reply: CoachReply?
+    func requestBody(for run: Run) -> [String: Any] {
+        ["model": run.model, "max_tokens": 8192, "system": run.system, "tools": allTools, "messages": run.messages]
+    }
 
-        for round in 0..<maxToolRounds {
-            let body: [String: Any] = [
-                "model": model,
-                "max_tokens": 8192,
-                "system": system,
-                "tools": allTools,
-                "messages": messages
-            ]
+    var maxRounds: Int { maxToolRounds }
+
+    /// Applies one API response to the run (runs the tools). Returns true when the answer is complete.
+    func step(_ run: inout Run, response json: [String: Any], modelContext: ModelContext) throws -> Bool {
+        guard let rawBlocks = json["content"] as? [[String: Any]] else { throw AnthropicError.parseError }
+        // A reply cut off by the token limit may hold half-written tool input; never act on it.
+        if json["stop_reason"] as? String == "max_tokens" {
+            proposedWorkouts = []
+            run.proposal = nil
+            throw AnthropicError.apiError("The coach's reply was too long and got cut off, so nothing was changed. Try again, or ask for fewer days at a time.")
+        }
+        // Drop tool calls without an id: they can't be answered and would make the next request invalid.
+        let blocks = rawBlocks.filter { $0["type"] as? String != "tool_use" || $0["id"] is String }
+        let round = run.round
+        lastActions = run.actions
+
+        var roundText = ""
+        var toolResults: [[String: Any]] = []
+        for block in blocks {
+            let type = block["type"] as? String
+            if type == "text", let text = block["text"] as? String {
+                roundText += text
+            } else if type == "tool_use", let id = block["id"] as? String {
+                guard let name = block["name"] as? String, let input = block["input"] as? [String: Any] else {
+                    toolResults.append(["type": "tool_result", "tool_use_id": id, "content": "Error: could not read the tool input.", "is_error": true])
+                    continue
+                }
+                let result: String
+                switch name {
+                case "update_workouts":
+                    result = processWorkoutTool(input: input)
+                    if !proposedWorkouts.isEmpty { run.proposal = CoachProposal(workouts: proposedWorkouts) }
+                case "set_endurance_targets":
+                    result = processEnduranceTargetTool(input: input)
+                    try? savePendingEnduranceTargets(modelContext: modelContext)
+                case "update_season_plan": result = processSeasonPlanTool(input: input, modelContext: modelContext)
+                case "save_coach_note": result = processCoachNoteTool(input: input, modelContext: modelContext)
+                case "offer_choices":
+                    let choices = parseChoices(input)
+                    run.choices = choices.map { [$0.title, $0.detail] }
+                    result = "Shown \(choices.count) choices to the athlete. Do not repeat them in text."
+                case "reply":
+                    let headline = (input["headline"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                    let bullets = ((input["bullets"] as? [Any]) ?? []).compactMap { $0 as? String }.prefix(3)
+                    let detail = (input["detail"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+                    if !headline.isEmpty {
+                        var r = CoachReply(headline: headline, bullets: Array(bullets), detail: detail)
+                        let stats = ((input["stats"] as? [Any]) ?? []).compactMap { $0 as? [String: Any] }.compactMap { d -> CoachReply.Stat? in
+                            guard let l = d["label"] as? String, let v = d["value"] as? String, !l.isEmpty, !v.isEmpty else { return nil }
+                            return CoachReply.Stat(label: String(l.prefix(40)), value: String(v.prefix(20)))
+                        }
+                        if !stats.isEmpty { r.stats = Array(stats.prefix(3)) }
+                        if let c = input["chart"] as? String, ["longest", "weekly_yards", "easy_pace"].contains(c) { r.chart = c }
+                        let f = ((input["follow_ups"] as? [Any]) ?? []).compactMap { $0 as? String }.map { String($0.prefix(60)) }.filter { !$0.isEmpty }
+                        if !f.isEmpty { r.followUps = Array(f.prefix(3)) }
+                        run.reply = r
+                    }
+                    result = "Shown to the athlete."
+                default: result = "Unknown tool: \(name)"
+                }
+                toolResults.append(["type": "tool_result", "tool_use_id": id, "content": result])
+            }
+        }
+        run.actions = lastActions
+        if !roundText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            run.finalText = run.finalText.isEmpty ? roundText : run.finalText + "\n\n" + roundText
+            // A later round's own words supersede a reply card written before tool results were known.
+            if round > 0 && !blocks.contains(where: { $0["name"] as? String == "reply" }) { run.reply = nil }
+        }
+        run.round += 1
+        if toolResults.isEmpty || json["stop_reason"] as? String != "tool_use" || run.round >= maxToolRounds { return true }
+        // The answer is in: no need for another round just to acknowledge display-only tools.
+        let names = blocks.compactMap { $0["type"] as? String == "tool_use" ? $0["name"] as? String : nil }
+        if run.reply != nil && names.allSatisfy({ $0 == "reply" || $0 == "offer_choices" }) { return true }
+        log.debug("Tool round \(round + 1) handled \(toolResults.count) call(s)")
+        var messages = run.messages
+        messages.append(["role": "assistant", "content": blocks])
+        messages.append(["role": "user", "content": toolResults])
+        run.messages = messages
+        return false
+    }
+
+    /// The stored message text for a finished run.
+    func result(of run: Run) throws -> String {
+        let choices = run.choices.map { OfferedChoice(title: $0.first ?? "", detail: $0.count > 1 ? $0[1] : "") }
+        if var reply = run.reply {
+            if choices.count >= 2 { reply.choices = choices.map(\.title) }
+            if !run.actions.isEmpty { reply.done = run.actions }
+            return reply.encoded
+        }
+        var finalText = run.finalText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !finalText.isEmpty && !run.actions.isEmpty {
+            finalText += "\n\n" + run.actions.map { "✓ \($0)" }.joined(separator: "\n")
+        }
+        if choices.count >= 2 {
+            finalText += "\n\n" + Self.choicesBlock(choices)
+        } else if let only = choices.first {
+            finalText += "\n\n" + (only.detail.isEmpty ? only.title : "\(only.title): \(only.detail)")
+        }
+        if finalText.isEmpty {
+            if run.proposal != nil {
+                finalText = "Here are your next workouts. Review them below."
+            } else if !run.actions.isEmpty {
+                finalText = run.actions.joined(separator: "\n")
+            } else {
+                throw AnthropicError.parseError
+            }
+        }
+        return finalText
+    }
+
+    func sendMessage(
+        userContent: String,
+        conversationHistory: [ChatMessage],
+        swimContext: String,
+        coachContext: CoachContext,
+        modelContext: ModelContext
+    ) async throws -> String {
+        let run = startRun(userContent: userContent, conversationHistory: conversationHistory, swimContext: swimContext, coachContext: coachContext)
+        return try await continueRun(run, modelContext: modelContext)
+    }
+
+    /// Runs (or continues) an answer in the foreground until it's complete.
+    func continueRun(_ start: Run, modelContext: ModelContext) async throws -> String {
+        let apiKey = APIKeyStore.apiKey
+        guard !apiKey.isEmpty else { throw AnthropicError.missingAPIKey }
+
+        isLoading = true
+        errorMessage = nil
+        workoutsUpdated = false
+        lastActions = start.actions
+        proposedWorkouts = []
+        lastProposal = nil
+        streamingPreview = ""
+        currentRun = start
+        defer { isLoading = false; streamingPreview = ""; currentRun = nil }
+
+        var run = start
+        while true {
+            try Task.checkCancellation()
+            let body = requestBody(for: run)
             let json: [String: Any]
             if useStreaming {
                 do {
@@ -406,99 +548,13 @@ final class AnthropicService {
             } else {
                 json = try await post(body, apiKey: apiKey)
             }
-            guard let rawBlocks = json["content"] as? [[String: Any]] else { throw AnthropicError.parseError }
-            // A reply cut off by the token limit may hold half-written tool input; never act on it.
-            if json["stop_reason"] as? String == "max_tokens" {
-                proposedWorkouts = []
-                throw AnthropicError.apiError("The coach's reply was too long and got cut off, so nothing was changed. Try again, or ask for fewer days at a time.")
-            }
-            // Drop tool calls without an id: they can't be answered and would make the next request invalid.
-            let blocks = rawBlocks.filter { $0["type"] as? String != "tool_use" || $0["id"] is String }
-
-            var roundText = ""
-            var toolResults: [[String: Any]] = []
-            for block in blocks {
-                let type = block["type"] as? String
-                if type == "text", let text = block["text"] as? String {
-                    roundText += text
-                } else if type == "tool_use", let id = block["id"] as? String {
-                    guard let name = block["name"] as? String, let input = block["input"] as? [String: Any] else {
-                        toolResults.append(["type": "tool_result", "tool_use_id": id, "content": "Error: could not read the tool input.", "is_error": true])
-                        continue
-                    }
-                    let result: String
-                    switch name {
-                    case "update_workouts": result = processWorkoutTool(input: input)
-                    case "set_endurance_targets": result = processEnduranceTargetTool(input: input)
-                    case "update_season_plan": result = processSeasonPlanTool(input: input, modelContext: modelContext)
-                    case "save_coach_note": result = processCoachNoteTool(input: input, modelContext: modelContext)
-                    case "offer_choices":
-                        choices = parseChoices(input)
-                        result = "Shown \(choices.count) choices to the athlete. Do not repeat them in text."
-                    case "reply":
-                        let headline = (input["headline"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                        let bullets = ((input["bullets"] as? [Any]) ?? []).compactMap { $0 as? String }.prefix(3)
-                        let detail = (input["detail"] as? String).flatMap { $0.isEmpty ? nil : $0 }
-                        if !headline.isEmpty {
-                            var r = CoachReply(headline: headline, bullets: Array(bullets), detail: detail)
-                            let stats = ((input["stats"] as? [Any]) ?? []).compactMap { $0 as? [String: Any] }.compactMap { d -> CoachReply.Stat? in
-                                guard let l = d["label"] as? String, let v = d["value"] as? String, !l.isEmpty, !v.isEmpty else { return nil }
-                                return CoachReply.Stat(label: String(l.prefix(40)), value: String(v.prefix(20)))
-                            }
-                            if !stats.isEmpty { r.stats = Array(stats.prefix(3)) }
-                            if let c = input["chart"] as? String, ["longest", "weekly_yards", "easy_pace"].contains(c) { r.chart = c }
-                            let f = ((input["follow_ups"] as? [Any]) ?? []).compactMap { $0 as? String }.map { String($0.prefix(60)) }.filter { !$0.isEmpty }
-                            if !f.isEmpty { r.followUps = Array(f.prefix(3)) }
-                            reply = r
-                        }
-                        result = "Shown to the athlete."
-                    default: result = "Unknown tool: \(name)"
-                    }
-                    toolResults.append(["type": "tool_result", "tool_use_id": id, "content": result])
-                }
-            }
-            if !roundText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                finalText = finalText.isEmpty ? roundText : finalText + "\n\n" + roundText
-                // A later round's own words supersede a reply card written before tool results were known.
-                if round > 0 && !blocks.contains(where: { $0["name"] as? String == "reply" }) { reply = nil }
-            }
-            if toolResults.isEmpty || json["stop_reason"] as? String != "tool_use" {
-                break
-            }
-            // The answer is in: no need for another round just to acknowledge display-only tools.
-            let names = blocks.compactMap { $0["type"] as? String == "tool_use" ? $0["name"] as? String : nil }
-            if reply != nil && names.allSatisfy({ $0 == "reply" || $0 == "offer_choices" }) {
-                break
-            }
-            log.debug("Tool round \(round + 1) handled \(toolResults.count) call(s)")
-            messages.append(["role": "assistant", "content": blocks])
-            messages.append(["role": "user", "content": toolResults])
+            try Task.checkCancellation()
+            let done = try step(&run, response: json, modelContext: modelContext)
+            currentRun = run
+            if done { break }
         }
-
-        if var reply {
-            if choices.count >= 2 { reply.choices = choices.map(\.title) }
-            if !lastActions.isEmpty { reply.done = lastActions }
-            return reply.encoded
-        }
-        finalText = finalText.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !finalText.isEmpty && !lastActions.isEmpty {
-            finalText += "\n\n" + lastActions.map { "✓ \($0)" }.joined(separator: "\n")
-        }
-        if choices.count >= 2 {
-            finalText += "\n\n" + Self.choicesBlock(choices)
-        } else if let only = choices.first {
-            finalText += "\n\n" + (only.detail.isEmpty ? only.title : "\(only.title): \(only.detail)")
-        }
-        if finalText.isEmpty {
-            if !proposedWorkouts.isEmpty {
-                finalText = "Here are your next workouts. Tap the card to review them."
-            } else if !lastActions.isEmpty {
-                finalText = lastActions.joined(separator: "\n")
-            } else {
-                throw AnthropicError.parseError
-            }
-        }
-        return finalText
+        lastProposal = run.proposal
+        return try result(of: run)
     }
 
     /// The Messages API needs alternating roles; merge any consecutive same-role text turns.

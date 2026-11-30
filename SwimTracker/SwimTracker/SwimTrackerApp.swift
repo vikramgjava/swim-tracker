@@ -3,11 +3,16 @@ import SwiftData
 
 @main
 struct SwimTrackerApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
     init() {
         // Before any view reads the key or a notification response arrives.
         APIKeyStore.migrateFromUserDefaults()
         NotificationService.shared.activate()
         AppAppearance.migrate()
+        // Also when iOS relaunches the app in the background to deliver a coach answer (no window is shown then).
+        CoachConversation.shared.configure(container)
+        CoachBackgroundTransport.shared.reconnect()
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-seedDemoData") {
             UserDefaults.standard.set(true, forKey: "didOnboard.v1")
@@ -27,7 +32,6 @@ struct SwimTrackerApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
-                .task { CoachConversation.shared.configure(container) }
         }
         .modelContainer(container)
     }

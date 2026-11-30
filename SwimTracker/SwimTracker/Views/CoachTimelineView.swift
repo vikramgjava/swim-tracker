@@ -104,7 +104,7 @@ struct CoachTimelineView: View {
                             }
                         }
                         if conversation.isBusy {
-                            ThinkingBubble(preview: conversation.streamingPreview)
+                            ThinkingBubble(preview: conversation.streamingPreview, inBackground: conversation.isContinuingInBackground)
                                 .id("thinking")
                         }
                         Color.clear.frame(height: 1).id("bottom")
@@ -354,6 +354,8 @@ struct QuestionBubble: View {
                 case .pending:
                     Label(message.errorText ?? "Waiting to send", systemImage: "clock").foregroundStyle(.secondary)
                     Button("Send Now", action: onRetry).font(.caption.weight(.semibold))
+                case .background:
+                    Label("Answering in the background", systemImage: "moon.zzz").foregroundStyle(.secondary)
                 case .failed:
                     Label(message.errorText ?? "Couldn't get an answer", systemImage: "exclamationmark.circle").foregroundStyle(Color.warning)
                     Button("Retry", action: onRetry).font(.caption.weight(.semibold))
@@ -371,7 +373,7 @@ struct QuestionBubble: View {
 
 struct ThinkingBubble: View {
     let preview: String
-    @State private var pulse = false
+    var inBackground = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -382,7 +384,8 @@ struct ThinkingBubble: View {
             if !preview.isEmpty {
                 Text(preview).font(.subheadline).foregroundStyle(.secondary).lineLimit(6)
             }
-            Text("You can leave this screen; the answer will wait here.")
+            Text(inBackground ? "Finishing in the background. You'll get a notification when it's ready."
+                              : "You can leave this screen or the app; the answer will wait here.")
                 .font(.caption).foregroundStyle(.tertiary)
         }
         .cardStyle()

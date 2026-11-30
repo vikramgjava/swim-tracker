@@ -15,6 +15,8 @@ enum CoachQuestionStatus: String {
     /// Saved, waiting to be sent (also after the app was suspended or offline; sent again automatically).
     case pending
     case sending
+    /// Handed to iOS's background session while the app is suspended; the answer arrives on a later wake.
+    case background
     case answered
     /// Gave up with an error the athlete can see; Retry sends it again.
     case failed
@@ -54,7 +56,12 @@ enum CoachQueue {
 
     /// What to do when an answer arrives for a question: only the first answer counts.
     static func shouldAccept(answerFor status: CoachQuestionStatus?) -> Bool {
-        status == .sending || status == .pending
+        status == .sending || status == .pending || status == .background
+    }
+
+    /// A background response only counts while the background session still owns the question.
+    static func shouldAcceptBackground(for status: CoachQuestionStatus?) -> Bool {
+        status == .background
     }
 }
 
@@ -66,7 +73,13 @@ final class CoachConversation {
     static let shared = CoachConversation()
 
     let api = AnthropicService()
+    /// Where requests go when the app is suspended (replaced by a fake in tests).
+    var transport: CoachBackgroundSending = CoachBackgroundTransport.shared
     private var container: ModelContainer?
+    /// Questions whose foreground request was handed to the background session (its result is ignored).
+    private var handedOff: Set<UUID> = []
+    /// The run the foreground request started from (used if it is handed off before its first response).
+    private var activeRun: AnthropicService.Run?
     private var task: Task<Void, Never>?
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
     private let log = Logger(subsystem: "com.vikramgjava.swimtracker", category: "CoachConversation")
@@ -78,8 +91,10 @@ final class CoachConversation {
         didSet { if isVisible { markAllRead() } }
     }
     private(set) var unreadCount = 0
-    /// Latest proposal from the coach (kept on the answer message so it survives restarts).
-    var isBusy: Bool { activeQuestionId != nil }
+    /// Questions currently owned by the background session.
+    private(set) var backgroundCount = 0
+    var isBusy: Bool { activeQuestionId != nil || backgroundCount > 0 }
+    var isContinuingInBackground: Bool { activeQuestionId == nil && backgroundCount > 0 }
     var streamingPreview: String { api.streamingPreview }
 
     static let notifyKey = "coachReplyNotifications"
@@ -94,7 +109,8 @@ final class CoachConversation {
         for q in questions(in: ctx) where q.status == .sending { q.status = .pending }
         try? ctx.save()
         refreshUnread()
-        resumePending()
+        refreshBackgroundCount()
+        if UIApplication.shared.applicationState != .background { resumePending() }
     }
 
     // MARK: Legacy
@@ -140,8 +156,23 @@ final class CoachConversation {
     }
 
     /// Sends the oldest waiting question, if nothing is in flight. Called on launch, on foreground and after asking.
+    /// Also takes back background questions iOS lost (no request left in the background session).
     func resumePending() {
         guard task == nil, let ctx = container?.mainContext else { return }
+        let stale = questions(in: ctx).filter { $0.status == .background && Date.now.timeIntervalSince($0.timestamp) > 120 }
+        if !stale.isEmpty {
+            Task {
+                let alive = await transport.inFlightQuestionIds()
+                for q in stale where !alive.contains(q.id) && q.status == .background {
+                    q.status = .pending
+                    q.runJSON = nil
+                }
+                try? ctx.save()
+                refreshBackgroundCount()
+                if task == nil, backgroundCount == 0 { resumePending() }
+            }
+        }
+        guard backgroundCount == 0 else { return }
         guard let next = questions(in: ctx).filter({ $0.status == .pending }).sorted(by: { $0.timestamp < $1.timestamp }).first else { return }
         guard !APIKeyStore.apiKey.isEmpty else {
             next.status = .failed
@@ -159,44 +190,117 @@ final class CoachConversation {
         activeQuestionId = q.id
         let qid = q.id
         beginBackgroundWindow()
+        let history = self.history(before: q, in: ctx)
+        let built = CoachContextFactory.make(ctx)
+        let run = api.startRun(userContent: q.content, conversationHistory: history, swimContext: built.swimContext, coachContext: built.coach)
+        activeRun = run
         task = Task { [weak self] in
             guard let self else { return }
-            let history = self.history(before: q, in: ctx)
-            let built = CoachContextFactory.make(ctx)
-            var succeeded = false
+            var outcome: Result<String, Error>
             do {
-                let answer = try await self.api.sendMessage(userContent: q.content, conversationHistory: history,
-                                                            swimContext: built.swimContext, coachContext: built.coach, modelContext: ctx)
-                self.finish(questionId: qid, answer: answer, ctx: ctx)
-                succeeded = true
+                outcome = .success(try await self.api.continueRun(run, modelContext: ctx))
             } catch {
-                self.fail(questionId: qid, error: error, ctx: ctx)
+                outcome = .failure(error)
+            }
+            // Handed to the background session meanwhile: that request owns the question now.
+            if self.handedOff.contains(qid) { return }
+            switch outcome {
+            case .success(let text): self.finish(questionId: qid, answer: text, proposal: self.api.lastProposal, ctx: ctx)
+            case .failure(let error): self.fail(questionId: qid, error: error, ctx: ctx)
             }
             self.task = nil
             self.activeQuestionId = nil
             self.endBackgroundWindow()
             // After a failure, wait for the next open, foreground or Retry instead of hammering a dead connection.
-            if succeeded { self.resumePending() }
+            if case .success = outcome { self.resumePending() }
         }
     }
 
-    private func finish(questionId: UUID, answer: String, ctx: ModelContext) {
+    private func finish(questionId: UUID, answer: String, proposal: CoachProposal?, ctx: ModelContext) {
         guard let q = question(questionId, in: ctx), CoachQueue.shouldAccept(answerFor: q.status) else { return }
         let a = ChatMessage(content: answer, isUser: false)
         a.kind = .answer
         a.questionId = questionId
         a.isRead = isVisible && UIApplication.shared.applicationState == .active
-        if !api.proposedWorkouts.isEmpty {
-            a.proposalJSON = CoachProposal(workouts: api.proposedWorkouts).encoded
-            api.declineWorkouts()
-        }
+        a.proposalJSON = proposal?.encoded
+        api.declineWorkouts()
         ctx.insert(a)
         q.status = .answered
         q.errorText = nil
+        q.runJSON = nil
         try? ctx.save()
         refreshUnread()
+        refreshBackgroundCount()
         Haptics.success()
         if UIApplication.shared.applicationState != .active { notify(answer: a) }
+    }
+
+    // MARK: Suspended app
+
+    /// Moves the question being answered to the background session: called when iOS is about to end the app's
+    /// background time. The foreground request is cancelled and its result ignored; the round it was on is sent again.
+    func handOffToBackground() {
+        guard let qid = activeQuestionId, let ctx = container?.mainContext, let q = question(qid, in: ctx),
+              let run = api.currentRun ?? activeRun, let json = try? JSONEncoder().encode(run) else { return }
+        do {
+            try transport.send(body: api.requestBody(for: run), apiKey: APIKeyStore.apiKey, questionId: qid)
+        } catch {
+            log.error("Background hand-off failed: \(error.localizedDescription, privacy: .public)")
+            return
+        }
+        handedOff.insert(qid)
+        q.status = .background
+        q.runJSON = String(data: json, encoding: .utf8)
+        q.errorText = nil
+        try? ctx.save()
+        task?.cancel()
+        task = nil
+        activeQuestionId = nil
+        refreshBackgroundCount()
+    }
+
+    /// A background request finished (possibly after iOS relaunched the app). Continues the tool chain or saves the answer.
+    func handleBackgroundResponse(questionId: UUID, status: Int, data: Data?, error: Error?) {
+        guard let ctx = container?.mainContext, let q = question(questionId, in: ctx),
+              CoachQueue.shouldAcceptBackground(for: q.status),
+              let runData = q.runJSON?.data(using: .utf8), var run = try? JSONDecoder().decode(AnthropicService.Run.self, from: runData) else { return }
+        let window = UIApplication.shared.beginBackgroundTask(withName: "Coach answer (background)")
+        defer { if window != .invalid { UIApplication.shared.endBackgroundTask(window) } }
+        func giveUp(_ message: String, retryable: Bool) {
+            q.status = retryable ? .pending : .failed
+            q.runJSON = nil
+            q.errorText = message
+            try? ctx.save()
+            refreshBackgroundCount()
+        }
+        if let error {
+            giveUp(CoachQueue.isTransient(error) ? "Waiting to send. It goes out automatically when you open the app." : error.localizedDescription,
+                   retryable: CoachQueue.isTransient(error))
+            return
+        }
+        guard status == 200, let data, let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+            let detail = data.flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }
+                .flatMap { $0["error"] as? [String: Any] }?["message"] as? String
+            giveUp(AnthropicService.friendlyMessage(status: status, detail: detail), retryable: status >= 500 || status == 429)
+            return
+        }
+        do {
+            if try api.step(&run, response: json, modelContext: ctx) {
+                finish(questionId: questionId, answer: try api.result(of: run), proposal: run.proposal, ctx: ctx)
+            } else {
+                // A tool call needs a follow-up request: queue it on the same background session.
+                try transport.send(body: api.requestBody(for: run), apiKey: APIKeyStore.apiKey, questionId: questionId)
+                q.runJSON = (try? JSONEncoder().encode(run)).flatMap { String(data: $0, encoding: .utf8) }
+                try? ctx.save()
+            }
+        } catch {
+            giveUp(error.localizedDescription, retryable: false)
+        }
+    }
+
+    func refreshBackgroundCount() {
+        guard let ctx = container?.mainContext else { return }
+        backgroundCount = questions(in: ctx).filter { $0.status == .background }.count
     }
 
     private func fail(questionId: UUID, error: Error, ctx: ModelContext) {
@@ -212,11 +316,13 @@ final class CoachConversation {
     // MARK: Background
 
     /// iOS gives an app a short window (about 30 seconds) to finish work after it leaves the screen. If the answer
-    /// doesn't arrive in time the request is cancelled and the question goes back to pending, sent again on next open.
+    /// isn't in by then, the request moves to the background session (see handOffToBackground).
     private func beginBackgroundWindow() {
         guard backgroundTask == .invalid else { return }
         backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Coach answer") { [weak self] in
-            Task { @MainActor in
+            // Called on the main thread shortly before iOS suspends the app: continue in the background session.
+            MainActor.assumeIsolated {
+                self?.handOffToBackground()
                 self?.task?.cancel()
                 self?.endBackgroundWindow()
             }

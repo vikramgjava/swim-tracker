@@ -232,3 +232,150 @@ final class FastRebuildTests: XCTestCase {
         XCTAssertEqual(longMain(900), 550)    // best under twice the level: normal growth
     }
 }
+
+/// Records background sends instead of using a real background URLSession.
+final class FakeTransport: CoachBackgroundSending {
+    var sent: [(body: [String: Any], questionId: UUID)] = []
+    var alive: Set<UUID> = []
+    func send(body: [String: Any], apiKey: String, questionId: UUID) throws {
+        sent.append((body, questionId))
+        alive.insert(questionId)
+    }
+    func inFlightQuestionIds() async -> Set<UUID> { alive }
+}
+
+@MainActor
+final class CoachBackgroundTests: XCTestCase {
+    private var container: ModelContainer!
+    private var keychainBackup: KeychainStore!
+    private var fake: FakeTransport!
+
+    override func setUp() async throws {
+        container = try ModelContainer(for: SwimSession.self, Workout.self, SeasonPhase.self, CoachNote.self, ChatMessage.self, EnduranceTarget.self,
+                                       configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        MockAPI.responses = []; MockAPI.requests = []; MockAPI.failWith = nil
+        keychainBackup = APIKeyStore.keychain
+        APIKeyStore.keychain = KeychainStore(service: "test.bg.\(UUID().uuidString)")
+        APIKeyStore.apiKey = "sk-ant-test"
+        fake = FakeTransport()
+    }
+
+    override func tearDown() async throws {
+        APIKeyStore.apiKey = ""
+        APIKeyStore.keychain = keychainBackup
+    }
+
+    private func makeConversation() -> CoachConversation {
+        let c = CoachConversation()
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [MockAPI.self]
+        c.api.urlSession = URLSession(configuration: config)
+        c.api.useStreaming = false
+        c.transport = fake
+        c.configure(container)
+        return c
+    }
+
+    private func messages() -> [ChatMessage] {
+        (try? container.mainContext.fetch(FetchDescriptor<ChatMessage>(sortBy: [SortDescriptor(\.timestamp)]))) ?? []
+    }
+
+    private func json(_ obj: [String: Any]) -> Data { try! JSONSerialization.data(withJSONObject: obj) }
+
+    private func waitUntilIdle(_ c: CoachConversation) async {
+        for _ in 0..<100 where c.activeQuestionId != nil { try? await Task.sleep(for: .milliseconds(50)) }
+    }
+
+    /// Ask, leave the app (hand-off), then two background wakes: a tool call that needs a follow-up, then the reply.
+    func testHandOffThenToolChainAcrossWakes() async throws {
+        MockAPI.responses = [(200, ["stop_reason": "tool_use", "content": [["type": "tool_use", "id": "f1", "name": "reply", "input": ["headline": "Foreground"]]]])]
+        let c = makeConversation()
+        XCTAssertTrue(c.ask("Plan my week"))
+        c.handOffToBackground()
+        let q = try XCTUnwrap(messages().first { $0.kind == .question })
+        XCTAssertEqual(q.status, .background)
+        XCTAssertEqual(fake.sent.count, 1)
+        XCTAssertEqual(fake.sent[0].body["stream"] as? Bool ?? false, false)
+        XCTAssertTrue(c.isBusy, "the composer stays disabled while the background request runs")
+        // The foreground request finishes anyway: its answer must be ignored (the background session owns the question).
+        try? await Task.sleep(for: .milliseconds(400))
+        XCTAssertEqual(messages().filter { $0.kind == .answer }.count, 0)
+
+        // Wake 1: the coach proposes workouts and needs a follow-up request.
+        let workouts: [String: Any] = ["workouts": [["title": "Long swim", "date": "2099-01-05", "focus": "Long swim", "effort_level": "5/10",
+                                                      "sets": [["type": "Main", "reps": 1, "distance": 450, "rest": 0, "instructions": "easy"]]]]]
+        c.handleBackgroundResponse(questionId: q.id, status: 200,
+                                   data: json(["stop_reason": "tool_use", "content": [["type": "tool_use", "id": "t1", "name": "update_workouts", "input": workouts]]]),
+                                   error: nil)
+        XCTAssertEqual(q.status, .background)
+        XCTAssertEqual(fake.sent.count, 2, "follow-up queued on the background session")
+        let followUp = fake.sent[1].body["messages"] as? [[String: Any]] ?? []
+        XCTAssertEqual((followUp.last?["content"] as? [[String: Any]])?.first?["tool_use_id"] as? String, "t1")
+
+        // Wake 2: the final reply.
+        let reply = json(["stop_reason": "tool_use", "content": [["type": "tool_use", "id": "t2", "name": "reply", "input": ["headline": "Longer long swim on Saturday"]]]])
+        c.handleBackgroundResponse(questionId: q.id, status: 200, data: reply, error: nil)
+        XCTAssertEqual(q.status, .answered)
+        let answers = messages().filter { $0.kind == .answer }
+        XCTAssertEqual(answers.count, 1)
+        XCTAssertEqual(CoachReply.decode(answers[0].content)?.headline, "Longer long swim on Saturday")
+        XCTAssertNotNil(answers[0].proposalJSON, "the plan change waits for Apply")
+        XCTAssertEqual(((try? container.mainContext.fetch(FetchDescriptor<Workout>())) ?? []).count, 0, "nothing applied automatically")
+        XCTAssertFalse(c.isBusy)
+
+        // A duplicate delivery of the last response changes nothing.
+        c.handleBackgroundResponse(questionId: q.id, status: 200, data: reply, error: nil)
+        XCTAssertEqual(messages().filter { $0.kind == .answer }.count, 1)
+    }
+
+    func testBackgroundErrorsKeepTheQuestion() throws {
+        let c = makeConversation()
+        let ctx = container.mainContext
+        func backgroundQuestion() throws -> ChatMessage {
+            let q = ChatMessage(content: "Hi \(UUID())", isUser: true)
+            q.kind = .question
+            q.status = .background
+            let run = c.api.startRun(userContent: q.content, conversationHistory: [], swimContext: "", coachContext:
+                CoachContext(profile: .default, phases: [], notes: [], metrics: TrainingMetrics.compute(sessions: [], workouts: [], profile: .default)))
+            q.runJSON = String(data: try JSONEncoder().encode(run), encoding: .utf8)
+            ctx.insert(q)
+            try ctx.save()
+            return q
+        }
+        let offline = try backgroundQuestion()
+        c.handleBackgroundResponse(questionId: offline.id, status: 0, data: nil, error: URLError(.notConnectedToInternet))
+        XCTAssertEqual(offline.status, .pending)
+        XCTAssertNotNil(offline.errorText)
+
+        let badKey = try backgroundQuestion()
+        c.handleBackgroundResponse(questionId: badKey.id, status: 401, data: json(["error": ["message": "invalid x-api-key"]]), error: nil)
+        XCTAssertEqual(badKey.status, .failed, "shown with Retry")
+
+        let busy = try backgroundQuestion()
+        c.handleBackgroundResponse(questionId: busy.id, status: 529, data: json(["error": ["message": "overloaded"]]), error: nil)
+        XCTAssertEqual(busy.status, .pending)
+    }
+
+    func testForegroundAnswerWinsOverLateBackgroundResponse() async throws {
+        MockAPI.responses = [(200, ["stop_reason": "tool_use", "content": [["type": "tool_use", "id": "f1", "name": "reply", "input": ["headline": "Quick answer"]]]])]
+        let c = makeConversation()
+        XCTAssertTrue(c.ask("Quick one"))
+        await waitUntilIdle(c)
+        let q = try XCTUnwrap(messages().first { $0.kind == .question })
+        XCTAssertEqual(q.status, .answered)
+        c.handleBackgroundResponse(questionId: q.id, status: 200,
+                                   data: json(["stop_reason": "end_turn", "content": [["type": "text", "text": "late"]]]), error: nil)
+        XCTAssertEqual(messages().filter { $0.kind == .answer }.count, 1)
+    }
+
+    func testRunSurvivesEncoding() throws {
+        let api = AnthropicService()
+        var run = api.startRun(userContent: "Hello", conversationHistory: [], swimContext: "", coachContext:
+            CoachContext(profile: .default, phases: [], notes: [], metrics: TrainingMetrics.compute(sessions: [], workouts: [], profile: .default)))
+        run.actions = ["Saved a note"]
+        let back = try JSONDecoder().decode(AnthropicService.Run.self, from: JSONEncoder().encode(run))
+        XCTAssertEqual(back.messages.count, 1)
+        XCTAssertEqual(back.actions, ["Saved a note"])
+        XCTAssertEqual(back.model, run.model)
+    }
+}
