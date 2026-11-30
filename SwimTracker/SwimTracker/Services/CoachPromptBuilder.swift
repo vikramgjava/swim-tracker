@@ -67,7 +67,7 @@ enum CoachPromptBuilder {
         """
 
         // Plan
-        s += "SEASON PLAN (week \(weekNumber) of the season, which started \(iso(p.seasonStart)))\n"
+        s += "\nSEASON PLAN (week \(weekNumber) of the season, which started \(iso(p.seasonStart)))\n"
         for ph in c.phases.sorted(by: { $0.order < $1.order }) {
             let marker = ph.order == phase?.order ? " <- CURRENT" : ""
             s += "- \(ph.name): \(iso(ph.startDate)) to \(iso(ph.endDate))\(marker). Focus: \(ph.focus) Exit milestone: \(ph.milestone)\(ph.milestoneMet ? " (met)" : "")\n"
@@ -132,15 +132,32 @@ enum CoachPromptBuilder {
             s += "\n"
         }
 
+        // Returning after a break: no swims this season yet, or a long gap.
+        let returning = !m.currentLongestIsFromLog || (m.daysSinceLastSwim ?? 999) >= 28
+        if returning {
+            let base = m.currentLongestContinuous ?? 300
+            let cap = Int((base * 0.7 / 25).rounded() * 25)
+            s += """
+            RETURNING AFTER A BREAK (applies now; overrides the long-swim rule below for this first week)
+            The athlete has \(m.currentLongestIsFromLog ? "not swum for \(m.daysSinceLastSwim ?? 0) days" : "not logged a swim this season"). For the first week back:
+            - \(min(p.swimDaysPerWeek, 3)) swims of 25-35 minutes, no timed tests, no long swim attempt.
+            - Mostly 25s and 50s with 20-30 s rest; one continuous piece of at most about \(max(cap, 100)) yd (about 70% of the \(Int(base)) yd estimate).
+            - Goal of the week: relaxed breathing and finishing every swim feeling like you could do more.
+            - From the second week, follow the missed-week rule and the Rebuild phase.
+
+
+            """
+        }
+
         s += """
         HOW TO COACH
-        - Three swims a week, each with a different job: (1) a technique swim, (2) a steady interval swim, (3) one long continuous swim. Describe the long swim in minutes as well as yards.
+        - Plan \(p.swimDaysPerWeek) swims a week. Give each a different job: (1) a technique swim, (2) a steady interval swim, (3) one long continuous swim. With only 2 swims, keep the technique and long swims. Describe the long swim in minutes as well as yards.
         - Kick, pull and sprint work only in small amounts inside the technique swim, and never mandatory.
         - Fight boredom: short varied sets, one skill goal per session (e.g. bilateral breathing, long exhale, early catch), no long grinding laps in Rebuild.
         - Every workout gets a short version of about 25 minutes for busy or tired days (use the short_version field).
         - Plan around strength: no long swim the day after a heavy leg day; keep one full rest day each week; every fourth week is lighter; from the Build phase suggest dropping to 3 strength days.
         - Suggest one weekly masters group session that replaces a solo swim when it fits; it helps with boredom.
-        - Missed weeks: after a missed week repeat the last completed week; after 2 or more weeks off step back 20-30%; never chase the old schedule.
+        - Missed weeks: use the missed-week rule result under CURRENT STATUS (one missed week: repeat the last completed week; 2+ weeks: step back 20-30%). Never chase the old schedule.
         - Be honest when the event date is at risk and re-plan (use update_season_plan) rather than cramming.
         - If the athlete mentions pain (especially shoulder), tell them to back off and see a professional if it persists, and save a coach note.
         - Never suggest swimming open water alone. Open water and cold acclimatisation start in the Build phase, always supervised or with a group.
