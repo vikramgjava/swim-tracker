@@ -73,12 +73,22 @@ struct ChatView: View {
                         }
 
                         if service.isLoading {
-                            HStack {
-                                ProgressView()
-                                    .padding(.horizontal, 16)
-                                    .padding(.vertical, 12)
-                                    .background(Color(.systemGray5), in: RoundedRectangle(cornerRadius: 16))
-                                Spacer()
+                            HStack(alignment: .top) {
+                                if service.streamingPreview.isEmpty {
+                                    ProgressView()
+                                        .padding(.horizontal, 16)
+                                        .padding(.vertical, 12)
+                                        .background(Color(.systemGray5), in: RoundedRectangle(cornerRadius: 16))
+                                        .accessibilityLabel("Coach is thinking")
+                                } else {
+                                    Text(service.streamingPreview)
+                                        .font(.subheadline)
+                                        .lineLimit(8)
+                                        .padding(12)
+                                        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+                                        .animation(.easeOut(duration: 0.15), value: service.streamingPreview)
+                                }
+                                Spacer(minLength: 40)
                             }
                             .padding(.horizontal)
                             .id("loading")

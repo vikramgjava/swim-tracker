@@ -65,6 +65,10 @@ final class AnthropicService {
     var pendingEnduranceTargets: [EnduranceTarget] = []
     /// Short descriptions of changes the coach made directly (plan edits, saved notes), shown in chat.
     var lastActions: [String] = []
+    /// Text of the answer so far while it streams in (headline and bullets of the reply card, or plain text).
+    var streamingPreview = ""
+    /// Streaming can be turned off (tests, or if a proxy breaks server-sent events).
+    var useStreaming = true
 
     private let log = Logger(subsystem: "com.vikramgjava.swimtracker", category: "Coach")
     private let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
@@ -274,6 +278,54 @@ final class AnthropicService {
         return json
     }
 
+    // MARK: - Streaming
+
+    /// Sends the request with `stream: true`, shows the answer as it arrives in `streamingPreview`, and returns a
+    /// message rebuilt in the same shape as a non-streaming response. Throws `.parseError` if the stream can't be read.
+    private func postStreaming(_ body: [String: Any], apiKey: String) async throws -> [String: Any] {
+        var streamed = body
+        streamed["stream"] = true
+        var request = URLRequest(url: endpoint)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 90
+        request.setValue("application/json", forHTTPHeaderField: "content-type")
+        request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
+        request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+        request.httpBody = try JSONSerialization.data(withJSONObject: streamed)
+
+        let bytes: URLSession.AsyncBytes
+        let response: URLResponse
+        do {
+            (bytes, response) = try await urlSession.bytes(for: request)
+        } catch let error as URLError {
+            if error.code == .notConnectedToInternet || error.code == .networkConnectionLost || error.code == .cannotConnectToHost {
+                throw AnthropicError.apiError("You're offline. The plan and Life happens buttons still work; ask again when you're connected.")
+            }
+            throw AnthropicError.apiError("Couldn't reach the coach (\(error.localizedDescription)).")
+        }
+        guard let http = response as? HTTPURLResponse else { throw AnthropicError.invalidResponse }
+        if http.statusCode != 200 {
+            var data = Data()
+            for try await b in bytes { data.append(b) }
+            let detail = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])
+                .flatMap { $0["error"] as? [String: Any] }?["message"] as? String
+            throw AnthropicError.apiError(Self.friendlyMessage(status: http.statusCode, detail: detail))
+        }
+
+        var assembler = StreamAssembler()
+        for try await line in bytes.lines {
+            guard line.hasPrefix("data:") else { continue }
+            let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
+            guard let data = payload.data(using: .utf8),
+                  let event = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { throw AnthropicError.parseError }
+            try assembler.consume(event)
+            let preview = assembler.preview
+            if preview != streamingPreview { streamingPreview = preview }
+        }
+        guard let message = assembler.message else { throw AnthropicError.parseError }
+        return message
+    }
+
     // MARK: - Chat
 
     func sendMessage(
@@ -291,7 +343,8 @@ final class AnthropicService {
         workoutsUpdated = false
         lastActions = []
         proposedWorkouts = []
-        defer { isLoading = false }
+        streamingPreview = ""
+        defer { isLoading = false; streamingPreview = "" }
 
         var messages: [[String: Any]] = []
         for msg in conversationHistory.suffix(20) {
@@ -317,7 +370,18 @@ final class AnthropicService {
                 "tools": allTools,
                 "messages": messages
             ]
-            let json = try await post(body, apiKey: apiKey)
+            let json: [String: Any]
+            if useStreaming {
+                do {
+                    json = try await postStreaming(body, apiKey: apiKey)
+                } catch AnthropicError.parseError {
+                    // Stream couldn't be read cleanly: ask again without streaming.
+                    streamingPreview = ""
+                    json = try await post(body, apiKey: apiKey)
+                }
+            } else {
+                json = try await post(body, apiKey: apiKey)
+            }
             guard let rawBlocks = json["content"] as? [[String: Any]] else { throw AnthropicError.parseError }
             // A reply cut off by the token limit may hold half-written tool input; never act on it.
             if json["stop_reason"] as? String == "max_tokens" {
@@ -742,5 +806,120 @@ final class AnthropicService {
 
     func declineWorkouts() {
         proposedWorkouts = []
+    }
+}
+
+
+/// Rebuilds a Messages API response from server-sent events.
+struct StreamAssembler {
+    private var blocks: [[String: Any]] = []
+    private var partialJSON: [Int: String] = [:]
+    private var stopReason: String?
+    private var finished = false
+
+    mutating func consume(_ event: [String: Any]) throws {
+        switch event["type"] as? String {
+        case "content_block_start":
+            guard let index = event["index"] as? Int, var block = event["content_block"] as? [String: Any] else { throw AnthropicError.parseError }
+            while blocks.count <= index { blocks.append([:]) }
+            if block["type"] as? String == "tool_use" { block["input"] = [String: Any](); partialJSON[index] = "" }
+            if block["type"] as? String == "text", block["text"] == nil { block["text"] = "" }
+            blocks[index] = block
+        case "content_block_delta":
+            guard let index = event["index"] as? Int, index < blocks.count, let delta = event["delta"] as? [String: Any] else { throw AnthropicError.parseError }
+            switch delta["type"] as? String {
+            case "text_delta":
+                blocks[index]["text"] = ((blocks[index]["text"] as? String) ?? "") + ((delta["text"] as? String) ?? "")
+            case "input_json_delta":
+                partialJSON[index, default: ""] += (delta["partial_json"] as? String) ?? ""
+            default:
+                break // thinking or other deltas are ignored
+            }
+        case "content_block_stop":
+            guard let index = event["index"] as? Int, index < blocks.count else { throw AnthropicError.parseError }
+            if let json = partialJSON[index] {
+                if json.isEmpty {
+                    blocks[index]["input"] = [String: Any]()
+                } else if let data = json.data(using: .utf8), let input = try? JSONSerialization.jsonObject(with: data) {
+                    blocks[index]["input"] = input
+                } else {
+                    throw AnthropicError.parseError
+                }
+                partialJSON[index] = nil
+            }
+        case "message_delta":
+            if let delta = event["delta"] as? [String: Any], let reason = delta["stop_reason"] as? String { stopReason = reason }
+        case "message_stop":
+            finished = true
+        case "error":
+            let message = ((event["error"] as? [String: Any])?["message"] as? String) ?? "stream error"
+            if message.lowercased().contains("overloaded") {
+                throw AnthropicError.apiError("The coach service is busy. Try again in a moment.")
+            }
+            throw AnthropicError.apiError("The coach stopped mid-answer. Try again.")
+        default:
+            break // message_start, ping
+        }
+    }
+
+    /// The finished message, or nil if the stream ended early.
+    var message: [String: Any]? {
+        guard finished, partialJSON.isEmpty else { return nil }
+        return ["content": blocks.filter { !$0.isEmpty }, "stop_reason": stopReason ?? "end_turn"]
+    }
+
+    /// Readable progress: plain text so far, or the reply card's headline and bullets parsed from partial JSON.
+    var preview: String {
+        let text = blocks.compactMap { $0["type"] as? String == "text" ? $0["text"] as? String : nil }.joined()
+        if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return text }
+        for (index, json) in partialJSON {
+            guard index < blocks.count, blocks[index]["name"] as? String == "reply" else { continue }
+            var parts: [String] = []
+            if let h = Self.partialString(after: "headline", in: json) { parts.append(h) }
+            parts.append(contentsOf: Self.partialArray(after: "bullets", in: json).map { "• " + $0 })
+            return parts.joined(separator: "\n")
+        }
+        if let reply = blocks.first(where: { $0["name"] as? String == "reply" }), let input = reply["input"] as? [String: Any],
+           let h = input["headline"] as? String {
+            return h
+        }
+        return ""
+    }
+
+    /// Value of a (possibly unfinished) JSON string field.
+    static func partialString(after key: String, in json: String) -> String? {
+        guard let keyRange = json.range(of: "\"\(key)\"") else { return nil }
+        let rest = json[keyRange.upperBound...]
+        guard let quote = rest.firstIndex(of: "\"") , rest[..<quote].contains(":") else { return nil }
+        var out = ""
+        var escaped = false
+        for ch in rest[rest.index(after: quote)...] {
+            if escaped { out.append(ch == "n" ? "\n" : ch); escaped = false; continue }
+            if ch == "\\" { escaped = true; continue }
+            if ch == "\"" { break }
+            out.append(ch)
+        }
+        return out
+    }
+
+    /// Strings of a (possibly unfinished) JSON string array field.
+    static func partialArray(after key: String, in json: String) -> [String] {
+        guard let keyRange = json.range(of: "\"\(key)\""), let open = json[keyRange.upperBound...].firstIndex(of: "[") else { return [] }
+        var items: [String] = []
+        var current: String?
+        var escaped = false
+        for ch in json[json.index(after: open)...] {
+            if var c = current {
+                if escaped { c.append(ch); escaped = false; current = c; continue }
+                if ch == "\\" { escaped = true; continue }
+                if ch == "\"" { items.append(c); current = nil; continue }
+                c.append(ch); current = c
+            } else {
+                if ch == "]" { break }
+                if ch == "\"" { current = "" }
+            }
+        }
+        if let c = current, !c.isEmpty { items.append(c) }
+        return items
     }
 }

@@ -47,6 +47,7 @@ final class CoachNetworkTests: XCTestCase {
         config.protocolClasses = [MockAPI.self]
         service = AnthropicService()
         service.urlSession = URLSession(configuration: config)
+        service.useStreaming = false
         MockAPI.responses = []; MockAPI.requests = []; MockAPI.failWith = nil
         container = try ModelContainer(for: SwimSession.self, Workout.self, SeasonPhase.self, CoachNote.self, ChatMessage.self, EnduranceTarget.self,
                                        configurations: ModelConfiguration(isStoredInMemoryOnly: true))
@@ -149,5 +150,57 @@ final class CoachNetworkTests: XCTestCase {
     func testMissingKey() async throws {
         APIKeyStore.apiKey = ""
         do { _ = try await send(); XCTFail() } catch { XCTAssertTrue(error.localizedDescription.contains("API key")) }
+    }
+
+    // MARK: Streaming
+
+    private func sse(_ events: [[String: Any]]) -> String {
+        events.map { "event: x\ndata: " + String(decoding: try! JSONSerialization.data(withJSONObject: $0), as: UTF8.self) + "\n" }.joined(separator: "\n")
+    }
+
+    private func replyStream(headline: String, cutAt: Int? = nil, stop: String = "tool_use") -> String {
+        let input = #"{"headline": "\#(headline)", "bullets": ["Mon technique", "Sat long"]}"#
+        var chunks = [String(input.prefix(20)), String(input.dropFirst(20).prefix(25)), String(input.dropFirst(45))]
+        if let cutAt { chunks = [String(input.prefix(cutAt))] }
+        var events: [[String: Any]] = [["type": "message_start", "message": [:] as [String: Any]],
+                                       ["type": "content_block_start", "index": 0, "content_block": ["type": "tool_use", "id": "t1", "name": "reply", "input": [:] as [String: Any]]]]
+        events += chunks.map { ["type": "content_block_delta", "index": 0, "delta": ["type": "input_json_delta", "partial_json": $0]] }
+        if cutAt == nil {
+            events += [["type": "content_block_stop", "index": 0], ["type": "message_delta", "delta": ["stop_reason": stop]], ["type": "message_stop"]]
+        }
+        return sse(events)
+    }
+
+    func testStreamedReplyAssembles() async throws {
+        service.useStreaming = true
+        MockAPI.responses = [(200, replyStream(headline: "Swim 3x \\\"easy\\\""))]
+        let out = try await send()
+        let reply = try XCTUnwrap(CoachReply.decode(out))
+        XCTAssertEqual(reply.headline, "Swim 3x \"easy\"")
+        XCTAssertEqual(reply.bullets, ["Mon technique", "Sat long"])
+        XCTAssertEqual(MockAPI.requests.first?["stream"] as? Bool, true)
+    }
+
+    func testInterruptedStreamFallsBackToNonStreaming() async throws {
+        service.useStreaming = true
+        MockAPI.responses = [
+            (200, replyStream(headline: "Cut", cutAt: 30)),
+            (200, ["stop_reason": "tool_use", "content": [["type": "tool_use", "id": "t1", "name": "reply", "input": ["headline": "Recovered"]]]])
+        ]
+        let out = try await send()
+        XCTAssertEqual(CoachReply.decode(out)?.headline, "Recovered")
+        XCTAssertNil(MockAPI.requests.last?["stream"])
+    }
+
+    func testStreamErrorEventIsFriendly() async throws {
+        service.useStreaming = true
+        MockAPI.responses = [(200, sse([["type": "message_start", "message": [:] as [String: Any]], ["type": "error", "error": ["type": "overloaded_error", "message": "Overloaded"]]]))]
+        do { _ = try await send(); XCTFail() } catch { XCTAssertTrue(error.localizedDescription.contains("busy")) }
+    }
+
+    func testPartialPreviewParsing() {
+        XCTAssertEqual(StreamAssembler.partialString(after: "headline", in: #"{"headline": "Swim thr"#), "Swim thr")
+        XCTAssertEqual(StreamAssembler.partialArray(after: "bullets", in: #"{"headline":"x","bullets":["one","tw"#), ["one", "tw"])
+        XCTAssertNil(StreamAssembler.partialString(after: "headline", in: #"{"bul"#))
     }
 }
