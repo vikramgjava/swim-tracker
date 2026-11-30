@@ -36,7 +36,11 @@ in the working tree and kept out of every commit (commits use HEAD's pbxproj plu
   (signed simulator build; unsigned builds cannot use the Keychain).
 - Screens walked in the simulator in light, dark and accessibility-large text with demo data.
 
-## Later builds
+## Later builds (newest first; install the newest)
+- **3.2 (202611300154), 01:56 PT, commit 2718af4 — final.** Adds Export for Claude / Import Plan and the
+  local MCP server (tools/swim-mcp).
+- 3.2 (202611300143), 01:45 PT, commit be8b71b: third review fixes, consistent numbers, model picker.
+- 3.2 (202611300126), 01:28 PT, commit a9ffbc6: test swims, varied sets, recap, readiness, badges.
 - 3.2 (202611300111), 01:14 PT, commit daf9b47: built-in week plan and Plan tab, new Dashboard, live
   endurance projection (the old adaptive line followed stored coach targets, so it never moved), Coach card
   home with instant adjustments and short structured answers, Opus 5.5 default, Technique takeaway cards,
