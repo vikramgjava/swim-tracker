@@ -37,7 +37,9 @@ in the working tree and kept out of every commit (commits use HEAD's pbxproj plu
 - Screens walked in the simulator in light, dark and accessibility-large text with demo data.
 
 ## Later builds (newest first; install the newest)
-- **3.2 (202611300154), 01:56 PT, commit 2718af4 — final.** Adds Export for Claude / Import Plan and the
+- **3.2 (202611300210), 02:12 PT, commit 959b308 — final.** Season-simulation caps on long swims and
+  steady volume, streaming coach answers with fallback, day-one trend tiles hidden until there is data.
+- 3.2 (202611300154), 01:56 PT, commit 2718af4. Adds Export for Claude / Import Plan and the
   local MCP server (tools/swim-mcp).
 - 3.2 (202611300143), 01:45 PT, commit be8b71b: third review fixes, consistent numbers, model picker.
 - 3.2 (202611300126), 01:28 PT, commit a9ffbc6: test swims, varied sets, recap, readiness, badges.
@@ -86,6 +88,9 @@ old entry is most likely the 90-day expiry of the earlier 3.1 build (not confirm
   uploads were 3.1 and the working tree says 3.0. No project file was changed for this.
 
 ## Skipped and why
+- XCUITest target: skipped to avoid touching signing and the shared test run; screens were walked with
+  simctl screenshots, debug launch hooks (START_TAB, DEBUG_SCREEN) and render tests instead.
+- Splitting the largest view files: skipped (risk without UI tests; no behaviour gain).
 - HealthKit background delivery: needs a new entitlement and provisioning change; import runs on open/foreground.
 - iCloud/CloudKit: `EnduranceTarget.weekNumber` is `@Attribute(.unique)`, which CloudKit does not allow, and an
   iCloud container must be created in the developer account. Doing it means a schema change plus account setup.
