@@ -37,7 +37,10 @@ in the working tree and kept out of every commit (commits use HEAD's pbxproj plu
 - Screens walked in the simulator in light, dark and accessibility-large text with demo data.
 
 ## Later builds (newest first; install the newest)
-- **3.2 (202611300224), 02:26 PT, commit 7556b3a — final.** Fourth review fixes (hostile plan files,
+- **3.2 (202611300251), 02:53 PT, commit 5de0c04 (tag build-0251) — recommended.** Adds NOAA bay conditions,
+  no test swims right after missed weeks, edge-case season simulations, screen gallery. If anything looks
+  wrong, 202611300224 (tag stable-0224) is the fallback.
+- 3.2 (202611300224), 02:26 PT, commit 7556b3a (tag stable-0224). Fourth review fixes (hostile plan files,
   streaming cut-offs, MCP server robustness), Coach "Behind pace" wording, docs and screenshots.
 - 3.2 (202611300210), 02:12 PT, commit 959b308. Season-simulation caps on long swims and
   steady volume, streaming coach answers with fallback, day-one trend tiles hidden until there is data.
