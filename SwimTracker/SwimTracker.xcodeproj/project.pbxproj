@@ -80,6 +80,7 @@
 		B1A9221BAB6EF9ECC8B34B43 /* Milestones.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0A9221BAB6EF9ECC8B34B43 /* Milestones.swift */; };
 		C0204316DD55AE975408DF4E /* MilestoneTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1D713A4D8FE791AAC38BF /* MilestoneTests.swift */; };
 		C073C3BD35737CCFC3C91EBC /* CoachNetworkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C06607D3B3274269EA4FD4C3 /* CoachNetworkTests.swift */; };
+		C0222F819AC855826540953A /* ReviewFixTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C09FCA24B54BFBD988BC5ED4 /* ReviewFixTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -169,6 +170,7 @@
 		B0A9221BAB6EF9ECC8B34B43 /* Milestones.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Milestones.swift; sourceTree = "<group>"; };
 		C0A1D713A4D8FE791AAC38BF /* MilestoneTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MilestoneTests.swift; sourceTree = "<group>"; };
 		C06607D3B3274269EA4FD4C3 /* CoachNetworkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachNetworkTests.swift; sourceTree = "<group>"; };
+		C09FCA24B54BFBD988BC5ED4 /* ReviewFixTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewFixTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -319,6 +321,7 @@
 		C0DB0F6F37EBEB6EA0948912 /* SwimTrackerTests */ = {
 			isa = PBXGroup;
 			children = (
+				C09FCA24B54BFBD988BC5ED4 /* ReviewFixTests.swift */,
 				C06607D3B3274269EA4FD4C3 /* CoachNetworkTests.swift */,
 				C0A1D713A4D8FE791AAC38BF /* MilestoneTests.swift */,
 				C05B12F63A21C053D3B19DC1 /* TechniqueAnalyticsTests.swift */,
@@ -501,6 +504,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C0222F819AC855826540953A /* ReviewFixTests.swift in Sources */,
 				C073C3BD35737CCFC3C91EBC /* CoachNetworkTests.swift in Sources */,
 				C0204316DD55AE975408DF4E /* MilestoneTests.swift in Sources */,
 				C0DE13BA6B6CF5C52F160D40 /* TechniqueAnalyticsTests.swift in Sources */,

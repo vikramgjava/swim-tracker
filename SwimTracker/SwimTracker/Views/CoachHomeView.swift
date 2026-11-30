@@ -39,7 +39,7 @@ struct CoachHomeView: View {
                             .padding()
                             .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
-                    if let last = sessions.first {
+                    if let last = sessions.first, last.date >= (Calendar.current.date(byAdding: .day, value: -21, to: .now) ?? .now) {
                         LastSwimReviewCard(session: last, previous: sessions.dropFirst().first, next: next)
                     }
                     if let recap = weeklyRecap(snapshot), recap.swims > 0 || snapshot.metrics.completeWeeks > 0 {
@@ -77,8 +77,11 @@ struct CoachHomeView: View {
             PersonalRecords.Swim(date: s.date, distance: s.distance, minutes: s.duration, longest: s.longestContinuousDistance,
                                  setPaces: (s.detailedData?.sets ?? []).map { (distance: $0.totalDistance, seconds: $0.totalDuration) })
         }, weeks: snap.metrics.seasonWeeks)
-        let weekEnd = Calendar.current.date(byAdding: .day, value: 7, to: SeasonCalendar.weekStart(for: .now)) ?? .now
-        let planned = allWorkouts.filter { !$0.isCompleted && $0.scheduledDate >= .now && $0.scheduledDate < weekEnd }.count
+        let nextWeekStart = Calendar.current.date(byAdding: .day, value: 7, to: SeasonCalendar.weekStart(for: .now)) ?? .now
+        let nextWeekEnd = Calendar.current.date(byAdding: .day, value: 7, to: nextWeekStart) ?? nextWeekStart
+        let thisWeekLeft = allWorkouts.filter { !$0.isCompleted && $0.scheduledDate >= Calendar.current.startOfDay(for: .now) && $0.scheduledDate < nextWeekStart }.count
+        let nextWeek = allWorkouts.filter { $0.scheduledDate >= nextWeekStart && $0.scheduledDate < nextWeekEnd }.count
+        let planned = nextWeek > 0 ? nextWeek : thisWeekLeft
         return WeeklyRecap.make(swims: sessions.map(MilestoneSwim.init), weeks: snap.metrics.seasonWeeks, records: records, plannedNextWeek: planned)
     }
 
@@ -184,8 +187,10 @@ struct CoachVerdict {
     static func make(snapshot: ProgressSnapshot, sessions: [SwimSession], profile: AthleteProfile) -> CoachVerdict {
         let p = snapshot.projection
         let m = snapshot.metrics
+        // Compare like with like: the same weighted level, as it stood 4 weeks ago.
         let fourWeeksAgo = Calendar.current.date(byAdding: .day, value: -28, to: .now) ?? .now
-        let earlier = sessions.filter { $0.date < fourWeeksAgo && $0.date >= profile.seasonStart }.map(\.longestContinuousDistance).max()
+        let earlierBests = snapshot.weeklyBests.filter { $0.week < SeasonCalendar.weekStart(for: fourWeeksAgo).addingTimeInterval(7 * 86_400) }
+        let earlier = EnduranceProjection.compute(weeklyBests: earlierBests, plan: snapshot.plan, profile: profile, today: fourWeeksAgo).currentLevel
         let change: String = {
             guard let level = p.currentLevel, let earlier else { return "" }
             let d = Int(level - earlier)
@@ -199,12 +204,12 @@ struct CoachVerdict {
         case .goalReached:
             return CoachVerdict(headline: "Goal distance done.", detail: "Now it's about open water, pace and staying healthy.", tint: .green)
         case .ahead:
-            return CoachVerdict(headline: "Ahead of plan.", detail: "Longest swim \(Int(p.currentLevel ?? 0)) yd.\(change)", tint: .green)
+            return CoachVerdict(headline: "Ahead of plan.", detail: "Current level \(Int(p.currentLevel ?? 0)) yd.\(change)", tint: .green)
         case .onTrack:
-            return CoachVerdict(headline: "On track.", detail: "Longest swim \(Int(p.currentLevel ?? 0)) yd.\(change)", tint: .blue)
+            return CoachVerdict(headline: "On track.", detail: "Current level \(Int(p.currentLevel ?? 0)) yd.\(change)", tint: .blue)
         case .behind:
             let gap = Int(p.expectedNow - (p.currentLevel ?? 0))
-            return CoachVerdict(headline: "Behind by \(gap) yd.", detail: "Longest swim \(Int(p.currentLevel ?? 0)) yd; plan expects \(Int(p.expectedNow)).\(change)", tint: .orange)
+            return CoachVerdict(headline: "Behind by \(gap) yd.", detail: "Current level \(Int(p.currentLevel ?? 0)) yd; plan expects \(Int(p.expectedNow)).\(change)", tint: .orange)
         }
     }
 }
@@ -424,6 +429,9 @@ struct AdjustmentSheet: View {
                 w.sets = d.sets
                 w.totalDistance = d.total
             }
+        }
+        if adjustment == .travelling {
+            WeekPlanner.pausedUntil = Calendar.current.date(byAdding: .day, value: 3, to: Calendar.current.startOfDay(for: .now))
         }
         do {
             try modelContext.save()

@@ -44,6 +44,7 @@ struct WeeklySeries {
 struct OnTrackCard: View {
     let projection: EnduranceProjection
     let profile: AthleteProfile
+    var bestEver: Double? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -62,7 +63,12 @@ struct OnTrackCard: View {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text("\(Int(level).formatted()) yd")
                         .font(.largeTitle.weight(.bold).monospacedDigit())
-                    Text("now")
+                    Text("current level")
+                        .foregroundStyle(.secondary)
+                }
+                if let bestEver, bestEver > level + 1 {
+                    Text("Weighted from your last 3 weeks with swims; season best \(Int(bestEver).formatted()) yd.")
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 Text(comparisonText(level: level))

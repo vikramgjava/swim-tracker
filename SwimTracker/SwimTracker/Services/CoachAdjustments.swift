@@ -32,7 +32,7 @@ enum CoachAdjustment: String, CaseIterable, Identifiable {
     /// One sentence shown above the before/after preview.
     var explanation: String {
         switch self {
-        case .missedSwim: return "No catching up. The next swim stays as planned and the week's long swim moves to your next free swim day if it was missed."
+        case .missedSwim: return "No catching up or doubling up. If you missed this week's long swim, it takes the place of your next swim."
         case .shortOnTime: return "Your next swim becomes its 25-minute version: same skill, shorter main set."
         case .tiredOrSore: return "Your next swim becomes an easy technique swim with about 40% less main set and longer rests."
         case .travelling: return "Swims in the next 3 days are skipped. Two swims of 20+ minutes later in the week still keep the week."
@@ -77,7 +77,8 @@ enum CoachAdjuster {
                 guard s.type == "Main" || s.type == "Drill" else { return s }
                 var n = s
                 if s.reps > 1 {
-                    n.reps = max(Int((Double(s.reps) * factor).rounded()), 1)
+                    let scaled = Double(s.reps) * factor
+                    n.reps = max(factor > 1 ? Int(scaled.rounded(.up)) : Int(scaled.rounded(.down)), 1)
                 } else {
                     n.distance = round(Double(s.distance) * factor)
                 }
@@ -93,7 +94,7 @@ enum CoachAdjuster {
                 guard s.type == "Warm-up" || s.type == "Cool Down" else { return s }
                 var n = s; n.distance = min(s.distance, s.type == "Warm-up" ? 100 : 50); return n
             }
-            out[0].title += " (short)"
+            if !out[0].title.hasSuffix("(short)") { out[0].title += " (short)" }
         case .tiredOrSore:
             scaleMain(&out[0], 0.6, extraRest: 15)
             out[0].effort = "3-4/10"

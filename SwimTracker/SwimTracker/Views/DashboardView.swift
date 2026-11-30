@@ -132,7 +132,8 @@ struct DashboardView: View {
                     )
 
                     // 3. Am I improving?
-                    OnTrackCard(projection: snapshot.projection, profile: profile)
+                    OnTrackCard(projection: snapshot.projection, profile: profile,
+                                bestEver: sessions.filter { $0.date >= profile.seasonStart }.map(\.longestContinuousDistance).max())
                         .onTapGesture { AppRouter.shared.selectedTab = .statistics }
 
                     trendTiles
@@ -143,7 +144,8 @@ struct DashboardView: View {
                         if !records.isEmpty {
                             RecordsCard(records: records)
                         }
-                        BadgesCard(badges: Badges.compute(swims: sessions.map(MilestoneSwim.init), weeks: snapshot.metrics.seasonWeeks))
+                        BadgesCard(badges: Badges.compute(swims: sessions.map(MilestoneSwim.init), weeks: snapshot.metrics.seasonWeeks,
+                                                          raceYards: profile.eventDistanceYards))
                     }
 
                     // HealthKit import banner

@@ -66,6 +66,8 @@ struct LogSwimView: View {
                     if w.title.hasPrefix(WeekPlanner.testPrefix + "timed") {
                         isTimeTrial = true
                         distance = w.sets.first { $0.type == "Main" }?.distance ?? distance
+                        // Time for the test piece only; edit to your actual time.
+                        duration = max(Int((Double(distance) / 100 * 2.2).rounded()), 1)
                     }
                 }
             }

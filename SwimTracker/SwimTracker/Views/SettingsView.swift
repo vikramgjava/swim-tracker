@@ -164,10 +164,32 @@ struct SettingsView: View {
                 .textContentType(.password)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
-            TextField("Model", text: $store.profile.aiModel)
+            Picker("Model", selection: Binding(
+                get: { AthleteProfile.modelChoices.contains { $0.id == store.profile.aiModel } ? store.profile.aiModel : "custom" },
+                set: { new in
+                    UserDefaults.standard.set(true, forKey: ProfileStore.modelChosenKey)
+                    if new != "custom" { store.profile.aiModel = new }
+                }
+            )) {
+                ForEach(AthleteProfile.modelChoices, id: \.id) { choice in
+                    VStack(alignment: .leading) {
+                        Text(choice.label)
+                        Text(choice.detail).font(.caption).foregroundStyle(.secondary)
+                    }
+                    .tag(choice.id)
+                }
+                Text("Custom…").tag("custom")
+            }
+            .pickerStyle(.navigationLink)
+            if !AthleteProfile.modelChoices.contains(where: { $0.id == store.profile.aiModel }) {
+                TextField("Model id", text: Binding(
+                    get: { store.profile.aiModel },
+                    set: { store.profile.aiModel = $0; UserDefaults.standard.set(true, forKey: ProfileStore.modelChosenKey) }
+                ))
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .font(.body.monospaced())
+            }
         } header: {
             Text("Coach")
         } footer: {

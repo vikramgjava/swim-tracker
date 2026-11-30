@@ -47,7 +47,7 @@ struct WeeklyRecap: Equatable {
         }
         if !newRecords.isEmpty { out.append("New record: \(newRecords.joined(separator: ", ")).") }
         if let r = topStopReason { out.append("Most often stopped for: \(r.lowercased()).") }
-        out.append(nextWeekSwims > 0 ? "\(nextWeekSwims) swims planned next week." : "Plan next week in the Plan tab.")
+        out.append(nextWeekSwims > 0 ? "\(nextWeekSwims) swim\(nextWeekSwims == 1 ? "" : "s") planned ahead." : "Plan next week in the Plan tab.")
         return out
     }
 
@@ -138,7 +138,7 @@ struct Badge: Identifiable, Equatable {
 }
 
 enum Badges {
-    static func compute(swims: [MilestoneSwim], weeks: [WeekRecord]) -> [Badge] {
+    static func compute(swims: [MilestoneSwim], weeks: [WeekRecord], raceYards: Double = 2640) -> [Badge] {
         let sorted = swims.sorted { $0.date < $1.date }
         func first(where f: (MilestoneSwim) -> Bool) -> Date? { sorted.first(where: f)?.date }
         var streakDate: Date?
@@ -151,7 +151,7 @@ enum Badges {
             Badge(title: "First 500 yd", systemImage: "5.circle.fill", earnedOn: first { $0.longest >= 500 }),
             Badge(title: "First 1,000 yd", systemImage: "1.circle.fill", earnedOn: first { $0.longest >= 1000 }),
             Badge(title: "First mile", systemImage: "medal.fill", earnedOn: first { $0.longest >= 1760 }),
-            Badge(title: "Race distance", systemImage: "flag.checkered", earnedOn: first { $0.longest >= 2640 }),
+            Badge(title: "Race distance", systemImage: "flag.checkered", earnedOn: first { $0.longest >= raceYards }),
             Badge(title: "3,200 yd", systemImage: "trophy.fill", earnedOn: first { $0.longest >= 3200 }),
             Badge(title: "4 kept weeks", systemImage: "flame.fill", earnedOn: streakDate),
             Badge(title: "First timed test", systemImage: "stopwatch.fill", earnedOn: first { $0.isTimeTrial }),

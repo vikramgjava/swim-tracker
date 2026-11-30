@@ -53,7 +53,7 @@ enum WeekPlanner {
 
     /// Plans swims for the 7 days starting `today` (only on swim days, never in the past).
     static func plan(profile: AthleteProfile, phase: PhaseKind, metrics: TrainingMetrics, currentLevel: Double?,
-                     today: Date = .now) -> [PlannedSwim] {
+                     today: Date = .now, skipDays: Set<Date> = []) -> [PlannedSwim] {
         let cal = Calendar.current
         let start = cal.startOfDay(for: today)
         let days = swimDays(profile: profile)
@@ -62,39 +62,47 @@ enum WeekPlanner {
 
         let level = max(currentLevel ?? profile.currentLongestOverride ?? 300, 100)
         let returning = !metrics.currentLongestIsFromLog || (metrics.daysSinceLastSwim ?? 999) >= 28
-        let weekNumber = SeasonCalendar.weekNumber(of: today, seasonStart: profile.seasonStart)
-        let lighter = weekNumber > 0 && (weekNumber + 1) % 4 == 0
-
-        var longTarget: Double
-        if returning {
-            longTarget = level * 0.7
-        } else {
-            switch metrics.advice {
-            case .repeatLastWeek: longTarget = metrics.suggestedLongSwim ?? level
-            case .stepBack: longTarget = metrics.suggestedLongSwim ?? level * 0.75
-            case .onTrack: longTarget = lighter ? level * 0.8 : level * 1.1
-            }
-        }
-        if phase == .taper { longTarget = min(longTarget, profile.goalDistance * 0.5) }
-        let long = round(longTarget, to: pool)
-        let skill = skills[((weekNumber % skills.count) + skills.count) % skills.count]
         let shortSessions = returning || phase == .rebuild
 
+        func longTarget(lighter: Bool) -> Int {
+            var t: Double
+            if returning {
+                t = level * 0.7
+            } else {
+                switch metrics.advice {
+                case .repeatLastWeek: t = metrics.suggestedLongSwim ?? level
+                case .stepBack: t = metrics.suggestedLongSwim ?? level * 0.75
+                case .onTrack: t = lighter ? level * 0.8 : level * 1.1
+                }
+            }
+            if phase == .taper { t = min(t, profile.goalDistance * 0.5) }
+            return round(t, to: pool)
+        }
+
         var out: [PlannedSwim] = []
+        var testedWeeks: Set<Int> = []
         for offset in 0..<7 {
             guard let date = cal.date(byAdding: .day, value: offset, to: start) else { continue }
             let weekday = cal.component(.weekday, from: date)
-            guard days.contains(weekday) else { continue }
+            guard days.contains(weekday), !skipDays.contains(cal.startOfDay(for: date)) else { continue }
+            // Week-dependent choices use the week this swim falls in (the 7 days can cross a week boundary).
+            let week = SeasonCalendar.weekNumber(of: date, seasonStart: profile.seasonStart)
+            let lighter = week > 0 && (week + 1) % 4 == 0
+            let skill = skills[((week % skills.count) + skills.count) % skills.count]
             let kind: PlannedSwim.Kind
             if weekday == longDay {
                 kind = .long
-            } else if !out.contains(where: { $0.kind == .technique }) {
+            } else if !out.contains(where: { $0.kind == .technique && SeasonCalendar.weekNumber(of: $0.date, seasonStart: profile.seasonStart) == week }) {
                 kind = .technique
             } else {
                 kind = .steady
             }
-            out.append(make(kind: kind, date: date, long: long, level: level, pool: pool, skill: skill, week: weekNumber,
-                            returning: returning, lighter: lighter, short: shortSessions, phase: phase))
+            // Only one timed test per week.
+            let allowTest = kind != .steady || !testedWeeks.contains(week)
+            let swim = make(kind: kind, date: date, long: longTarget(lighter: lighter), level: level, pool: pool, skill: skill, week: week,
+                            returning: returning, lighter: lighter, short: shortSessions, phase: phase, allowTest: allowTest)
+            if swim.title.hasPrefix(testPrefix + "timed") { testedWeeks.insert(week) }
+            out.append(swim)
         }
         return out
     }
@@ -105,8 +113,8 @@ enum WeekPlanner {
     static let testPrefix = "Test: "
 
     private static func make(kind: PlannedSwim.Kind, date: Date, long: Int, level: Double, pool: Int, skill: String, week: Int,
-                             returning: Bool, lighter: Bool, short: Bool, phase: PhaseKind) -> PlannedSwim {
-        let testWeek = !returning && isTestWeek(week) && phase != .taper
+                             returning: Bool, lighter: Bool, short: Bool, phase: PhaseKind, allowTest: Bool = true) -> PlannedSwim {
+        let testWeek = allowTest && !returning && isTestWeek(week) && phase != .taper
         let p = pool
         func r(_ y: Double) -> Int { round(y, to: p) }
         let warm = r(short ? 150 : 200)
@@ -216,16 +224,24 @@ enum WeekPlanner {
     @discardableResult
     static func generate(in context: ModelContext, profile: AthleteProfile, phases: [PhaseSpec], metrics: TrainingMetrics,
                          currentLevel: Double?, today: Date = .now) throws -> [Workout] {
-        let start = Calendar.current.startOfDay(for: today)
+        let cal = Calendar.current
+        let start = cal.startOfDay(for: today)
         let builtin = WorkoutSource.builtin.rawValue
-        let existing = try context.fetch(FetchDescriptor<Workout>(predicate: #Predicate { !$0.isCompleted && $0.scheduledDate >= start }))
-        let coachDays = Set(existing.filter { $0.source != builtin }.map { Calendar.current.startOfDay(for: $0.scheduledDate) })
-        for w in existing where w.source == builtin { context.delete(w) }
+        let existing = try context.fetch(FetchDescriptor<Workout>(predicate: #Predicate { $0.scheduledDate >= start }))
+        // Days that already have a coach workout, a completed workout or a logged swim are left alone.
+        var busy = Set(existing.filter { $0.source != builtin || $0.isCompleted }.map { cal.startOfDay(for: $0.scheduledDate) })
+        let swims = (try? context.fetch(FetchDescriptor<SwimSession>(predicate: #Predicate { $0.date >= start }))) ?? []
+        busy.formUnion(swims.map { cal.startOfDay(for: $0.date) })
+        if let until = pausedUntil, until > start {
+            var d = start
+            while d < until { busy.insert(d); d = cal.date(byAdding: .day, value: 1, to: d) ?? until }
+        }
+        for w in existing where w.source == builtin && !w.isCompleted { context.delete(w) }
 
         let phase = SeasonPlanner.currentPhase(in: phases, on: today)?.kind ?? .rebuild
-        let planned = plan(profile: profile, phase: phase, metrics: metrics, currentLevel: currentLevel, today: today)
+        let planned = plan(profile: profile, phase: phase, metrics: metrics, currentLevel: currentLevel, today: today, skipDays: busy)
         var inserted: [Workout] = []
-        for p in planned where !coachDays.contains(Calendar.current.startOfDay(for: p.date)) {
+        for p in planned {
             let sets = p.sets.map { WorkoutSet(type: $0.type, reps: $0.reps, distance: $0.distance, rest: $0.rest, instructions: $0.cue) }
             let w = Workout(scheduledDate: p.date, title: p.title, totalDistance: p.totalDistance, focus: p.focus,
                             effortLevel: p.effort, sets: sets,
@@ -238,10 +254,20 @@ enum WeekPlanner {
         return inserted
     }
 
+    /// Set by "Travelling": no built-in swims are planned before this date.
+    static var pausedUntil: Date? {
+        get { UserDefaults.standard.object(forKey: "builtinPlanPausedUntil") as? Date }
+        set { UserDefaults.standard.set(newValue, forKey: "builtinPlanPausedUntil") }
+    }
+
     /// True when nothing at all is planned from today on (then the app fills the week automatically).
     @MainActor
     static func needsPlan(in context: ModelContext, today: Date = .now) -> Bool {
         let start = Calendar.current.startOfDay(for: today)
+        if let until = pausedUntil, until > start {
+            // Travelling: wait until the pause ends unless something after it is already planned.
+            return false
+        }
         let count = (try? context.fetchCount(FetchDescriptor<Workout>(predicate: #Predicate { !$0.isCompleted && $0.scheduledDate >= start }))) ?? 0
         return count == 0
     }

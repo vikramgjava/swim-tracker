@@ -88,7 +88,7 @@ struct EnduranceProgressionSection: View {
         let curWeek = currentWeekNumber
         let plan = PlanCurve(profile: profile, phases: phases)
         let proj = projection
-        let line = proj.adaptiveLine(from: .now, to: goalDate, goal: goalDistance)
+        let bestNow = bestUpToDate(.now)
         var points: [EnduranceChartPoint] = []
 
         for week in 0...totalWeeks {
@@ -103,7 +103,11 @@ struct EnduranceProgressionSection: View {
                 if week <= curWeek {
                     return bestUpToDate(weekEnd)
                 }
-                return line.last(where: { $0.date <= weekStart })?.yards ?? line.last?.yards ?? bestUpToDate(weekEnd)
+                // Live projection, interpolated to this week, never below what you've already swum.
+                guard let level = proj.currentLevel else { return bestNow }
+                let weeksAhead = max(weekStart.timeIntervalSinceNow / (7 * 86_400), 0)
+                let projected = min(goalDistance, level + (proj.weeklyGain ?? 0) * weeksAhead)
+                return max(projected, bestNow)
             }()
 
             let actual: Double? = {

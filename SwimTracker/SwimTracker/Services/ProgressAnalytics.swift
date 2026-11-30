@@ -114,6 +114,11 @@ struct EnduranceProjection: Equatable {
                 }
             }
         }
+        // Keep the headline and the projection consistent: a trend that reaches the goal more than two weeks
+        // late can't be "ahead" or "on track".
+        if let w = weeksVs, w < -2 {
+            if status == .ahead { status = .onTrack } else if status == .onTrack { status = .behind }
+        }
         return EnduranceProjection(currentLevel: level, weeklyGain: gain, expectedNow: expected, status: status,
                                    projectedGoalDate: projected, weeksVersusGoalDate: weeksVs)
     }
@@ -169,10 +174,10 @@ struct TrendTile: Equatable {
     /// `weekly` is oldest first; the last element is the current (or latest) week.
     static func make(weekly: [Double?]) -> TrendTile {
         let values = weekly.compactMap { $0 }
-        guard let last = weekly.last.flatMap({ $0 }) ?? values.last else {
+        guard let index = weekly.lastIndex(where: { $0 != nil }), let last = weekly[index] else {
             return TrendTile(current: nil, previousAverage: nil, history: [])
         }
-        let prior = weekly.dropLast().suffix(4).compactMap { $0 }
+        let prior = weekly[..<index].suffix(4).compactMap { $0 }
         let avg = prior.isEmpty ? nil : prior.reduce(0, +) / Double(prior.count)
         return TrendTile(current: last, previousAverage: avg, history: Array(values.suffix(12)))
     }

@@ -360,6 +360,8 @@ final class AnthropicService {
             }
             if !roundText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 finalText = finalText.isEmpty ? roundText : finalText + "\n\n" + roundText
+                // A later round's own words supersede a reply card written before tool results were known.
+                if round > 0 && !blocks.contains(where: { $0["name"] as? String == "reply" }) { reply = nil }
             }
             if toolResults.isEmpty || json["stop_reason"] as? String != "tool_use" {
                 break
