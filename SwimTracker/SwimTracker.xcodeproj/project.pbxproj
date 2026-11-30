@@ -66,6 +66,9 @@
 		B196F14B17521727C019508A /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B096F14B17521727C019508A /* OnboardingView.swift */; };
 		C07C3DF0110E8DADA86CD070 /* CoachPromptTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FE505BE43AA914F0C61D4B /* CoachPromptTests.swift */; };
 		C0B604E18F5618675A63E849 /* PerformanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C086221A223495FBAB56AFD7 /* PerformanceTests.swift */; };
+		B10B30B8E0EBCBBD1EA2A5D1 /* ProgressAnalytics.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00B30B8E0EBCBBD1EA2A5D1 /* ProgressAnalytics.swift */; };
+		B18E98FC879C7E6D0DD28FDA /* WeekPlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = B08E98FC879C7E6D0DD28FDA /* WeekPlanner.swift */; };
+		C0E72F4DDD385536C066C01A /* ProgressAnalyticsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C004D199E1BE111D547DFAAF /* ProgressAnalyticsTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -141,6 +144,9 @@
 		B096F14B17521727C019508A /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		C0FE505BE43AA914F0C61D4B /* CoachPromptTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachPromptTests.swift; sourceTree = "<group>"; };
 		C086221A223495FBAB56AFD7 /* PerformanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerformanceTests.swift; sourceTree = "<group>"; };
+		B00B30B8E0EBCBBD1EA2A5D1 /* ProgressAnalytics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressAnalytics.swift; sourceTree = "<group>"; };
+		B08E98FC879C7E6D0DD28FDA /* WeekPlanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeekPlanner.swift; sourceTree = "<group>"; };
+		C004D199E1BE111D547DFAAF /* ProgressAnalyticsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressAnalyticsTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -253,6 +259,8 @@
 		A1B2C3D400000026 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				B08E98FC879C7E6D0DD28FDA /* WeekPlanner.swift */,
+				B00B30B8E0EBCBBD1EA2A5D1 /* ProgressAnalytics.swift */,
 				B054EED213B934FB804221F7 /* AutoImportService.swift */,
 				B08BD9F8563725FABB0AE6E4 /* NotificationService.swift */,
 				B0E352E89E212DAD077A57D4 /* CoachPromptBuilder.swift */,
@@ -282,6 +290,7 @@
 		C0DB0F6F37EBEB6EA0948912 /* SwimTrackerTests */ = {
 			isa = PBXGroup;
 			children = (
+				C004D199E1BE111D547DFAAF /* ProgressAnalyticsTests.swift */,
 				C086221A223495FBAB56AFD7 /* PerformanceTests.swift */,
 				C0FE505BE43AA914F0C61D4B /* CoachPromptTests.swift */,
 				C0A8D9B023DF22A40EDCE652 /* ChartRenderingTests.swift */,
@@ -393,6 +402,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B18E98FC879C7E6D0DD28FDA /* WeekPlanner.swift in Sources */,
+				B10B30B8E0EBCBBD1EA2A5D1 /* ProgressAnalytics.swift in Sources */,
 				B196F14B17521727C019508A /* OnboardingView.swift in Sources */,
 				B1CDE3BFB4D58B1EBACB89F1 /* ProgressCharts.swift in Sources */,
 				B12DF77B4F5A5A8406D86CD8 /* SwimRouteMap.swift in Sources */,
@@ -450,6 +461,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C0E72F4DDD385536C066C01A /* ProgressAnalyticsTests.swift in Sources */,
 				C0B604E18F5618675A63E849 /* PerformanceTests.swift in Sources */,
 				C07C3DF0110E8DADA86CD070 /* CoachPromptTests.swift in Sources */,
 				C09BA3323EDB5A515510D1D3 /* ChartRenderingTests.swift in Sources */,

@@ -31,6 +31,9 @@ final class Workout {
     var completedDate: Date?
     var notes: String?
     var setsJSON: String
+    var source: String? // "builtin" (rule-based week plan) or "coach"; nil for older workouts
+
+    var isBuiltIn: Bool { source == WorkoutSource.builtin.rawValue }
 
     static let shortVersionPrefix = "Short version (~25 min):"
 

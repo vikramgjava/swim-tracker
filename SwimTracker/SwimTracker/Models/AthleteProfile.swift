@@ -56,7 +56,14 @@ struct AthleteProfile: Codable, Equatable {
     var workoutReminderHour: Int
     var weeklyCheckInEnabled: Bool
 
-    static let defaultModel = "claude-sonnet-5-5"
+    static let defaultModel = "claude-opus-5-5"
+    /// Earlier default; migrated to the new default unless the user picked something else.
+    static let previousDefaultModel = "claude-sonnet-5-5"
+    static let modelChoices: [(id: String, label: String, detail: String)] = [
+        ("claude-opus-5-5", "Opus 5.5", "Most thorough coaching (default)"),
+        ("claude-sonnet-5-5", "Sonnet 5.5", "Faster, lower cost"),
+        ("claude-haiku-5-5", "Haiku 5.5", "Fastest, lowest cost")
+    ]
 
     static var `default`: AthleteProfile {
         let cal = Calendar.current
@@ -215,6 +222,8 @@ enum SeasonCalendar {
 final class ProfileStore {
     static let shared = ProfileStore()
     static let storageKey = "athleteProfile.v1"
+    /// Set when the user picks a model themselves, so default changes never override their choice.
+    static let modelChosenKey = "athleteProfile.modelChosen"
 
     private let defaults: UserDefaults
 
@@ -231,7 +240,10 @@ final class ProfileStore {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         if let data = defaults.data(forKey: Self.storageKey) {
-            if let decoded = try? JSONDecoder().decode(AthleteProfile.self, from: data) {
+            if var decoded = try? JSONDecoder().decode(AthleteProfile.self, from: data) {
+                if decoded.aiModel == AthleteProfile.previousDefaultModel && !defaults.bool(forKey: Self.modelChosenKey) {
+                    decoded.aiModel = AthleteProfile.defaultModel
+                }
                 profile = decoded
             } else {
                 // Unreadable (e.g. written by a newer version): keep a copy instead of losing it, use defaults.

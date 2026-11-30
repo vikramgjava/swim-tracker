@@ -404,7 +404,7 @@ final class AnthropicService {
             if let notes = data["notes"] as? String, !notes.isEmpty { notesParts.append(notes) }
             if let short = data["short_version"] as? String, !short.isEmpty { notesParts.append("\(Workout.shortVersionPrefix) \(short)") }
 
-            parsed.append(Workout(
+            let workout = Workout(
                 scheduledDate: scheduled,
                 title: title,
                 totalDistance: computedTotal,
@@ -412,7 +412,9 @@ final class AnthropicService {
                 effortLevel: effort,
                 sets: sets,
                 notes: notesParts.isEmpty ? nil : notesParts.joined(separator: "\n\n")
-            ))
+            )
+            workout.source = WorkoutSource.coach.rawValue
+            parsed.append(workout)
         }
         return parsed.sorted { $0.scheduledDate < $1.scheduledDate }
     }

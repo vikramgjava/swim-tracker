@@ -1,0 +1,188 @@
+import Foundation
+import SwiftData
+
+/// Built-in, rule-based plan for the coming days, so there is always a plan without the AI coach.
+enum WeekPlanner {
+    struct PlannedSwim: Equatable {
+        enum Kind: String { case technique, steady, long }
+        var date: Date
+        var kind: Kind
+        var title: String
+        var focus: String
+        var effort: String
+        var skill: String
+        var sets: [(type: String, reps: Int, distance: Int, rest: Int, cue: String)]
+        var shortVersion: String
+        var notes: String
+
+        var totalDistance: Int { sets.reduce(0) { $0 + $1.reps * $1.distance } }
+
+        static func == (a: PlannedSwim, b: PlannedSwim) -> Bool {
+            a.date == b.date && a.kind == b.kind && a.title == b.title && a.totalDistance == b.totalDistance
+        }
+    }
+
+    static let skills = [
+        "Long, slow exhale through the nose and mouth underwater",
+        "Bilateral breathing (every 3 strokes) where it feels easy",
+        "Head still, eyes down, one goggle out to breathe",
+        "Long reach and a calm catch in front of the shoulder",
+        "Relaxed kick from the hips, small and steady",
+        "Count strokes per length and try to take one fewer"
+    ]
+
+    /// Swim days for the week: preferred days first, then non-strength days, then any day.
+    static func swimDays(profile: AthleteProfile) -> [Int] {
+        let want = max(1, min(profile.swimDaysPerWeek, 7))
+        var days = Array(profile.preferredSwimDays.sorted().prefix(want))
+        for d in (1...7) where days.count < want && !days.contains(d) && !profile.strengthDays.contains(d) { days.append(d) }
+        for d in (1...7) where days.count < want && !days.contains(d) { days.append(d) }
+        return days.sorted()
+    }
+
+    /// The day for the long swim: the latest swim day that is not the day after a heavy leg day.
+    static func longSwimDay(days: [Int], profile: AthleteProfile) -> Int? {
+        let afterHeavy = Set(profile.heavyLegDays.map { $0 % 7 + 1 })
+        return days.reversed().first { !afterHeavy.contains($0) } ?? days.last
+    }
+
+    static func round(_ yards: Double, to pool: Int) -> Int {
+        let p = Double(max(pool, 1))
+        return max(Int((yards / p).rounded()) * Int(p), Int(p))
+    }
+
+    /// Plans swims for the 7 days starting `today` (only on swim days, never in the past).
+    static func plan(profile: AthleteProfile, phase: PhaseKind, metrics: TrainingMetrics, currentLevel: Double?,
+                     today: Date = .now) -> [PlannedSwim] {
+        let cal = Calendar.current
+        let start = cal.startOfDay(for: today)
+        let days = swimDays(profile: profile)
+        let longDay = longSwimDay(days: days, profile: profile)
+        let pool = profile.poolLength
+
+        let level = max(currentLevel ?? profile.currentLongestOverride ?? 300, 100)
+        let returning = !metrics.currentLongestIsFromLog || (metrics.daysSinceLastSwim ?? 999) >= 28
+        let weekNumber = SeasonCalendar.weekNumber(of: today, seasonStart: profile.seasonStart)
+        let lighter = weekNumber > 0 && (weekNumber + 1) % 4 == 0
+
+        var longTarget: Double
+        if returning {
+            longTarget = level * 0.7
+        } else {
+            switch metrics.advice {
+            case .repeatLastWeek: longTarget = metrics.suggestedLongSwim ?? level
+            case .stepBack: longTarget = metrics.suggestedLongSwim ?? level * 0.75
+            case .onTrack: longTarget = lighter ? level * 0.8 : level * 1.1
+            }
+        }
+        if phase == .taper { longTarget = min(longTarget, profile.goalDistance * 0.5) }
+        let long = round(longTarget, to: pool)
+        let skill = skills[((weekNumber % skills.count) + skills.count) % skills.count]
+        let shortSessions = returning || phase == .rebuild
+
+        var out: [PlannedSwim] = []
+        for offset in 0..<7 {
+            guard let date = cal.date(byAdding: .day, value: offset, to: start) else { continue }
+            let weekday = cal.component(.weekday, from: date)
+            guard days.contains(weekday) else { continue }
+            let kind: PlannedSwim.Kind
+            if weekday == longDay {
+                kind = .long
+            } else if !out.contains(where: { $0.kind == .technique }) {
+                kind = .technique
+            } else {
+                kind = .steady
+            }
+            out.append(make(kind: kind, date: date, long: long, level: level, pool: pool, skill: skill,
+                            returning: returning, lighter: lighter, short: shortSessions, phase: phase))
+        }
+        return out
+    }
+
+    private static func make(kind: PlannedSwim.Kind, date: Date, long: Int, level: Double, pool: Int, skill: String,
+                             returning: Bool, lighter: Bool, short: Bool, phase: PhaseKind) -> PlannedSwim {
+        let p = pool
+        func r(_ y: Double) -> Int { round(y, to: p) }
+        let warm = r(short ? 150 : 200)
+        let cool = r(100)
+        switch kind {
+        case .technique:
+            let drillReps = short ? 6 : 8
+            let mainReps = returning ? 6 : (lighter ? 4 : 6)
+            let mainDist = returning ? r(50) : r(100)
+            return PlannedSwim(
+                date: date, kind: .technique, title: "Technique", focus: "Technique",
+                effort: "4-5/10", skill: skill,
+                sets: [("Warm-up", 1, warm, 0, "Easy, any stroke, settle the breathing"),
+                       ("Drill", drillReps, r(50), 20, "Focus: \(skill.lowercased())"),
+                       ("Main", mainReps, mainDist, 30, "Smooth and relaxed; keep the skill going"),
+                       ("Cool Down", 1, cool, 0, "Easy, choice of stroke")],
+                shortVersion: "\(r(100)) easy, 4x\(r(50)) drill with 20 s rest, 4x\(r(50)) smooth with 20 s rest, \(r(50)) easy (about 25 min).",
+                notes: "Skill goal: \(skill). Stop anytime it stops feeling good; quality over yards.")
+        case .steady:
+            let rep = returning ? r(50) : (level >= 800 ? r(200) : (level >= 400 ? r(150) : r(100)))
+            let total = returning ? Double(r(400)) : max(level * (lighter ? 0.9 : 1.2), 400)
+            let reps = max(Int((total / Double(rep)).rounded()), 3)
+            return PlannedSwim(
+                date: date, kind: .steady, title: "Steady intervals", focus: "Steady intervals",
+                effort: "5-6/10", skill: "Same pace on every repeat",
+                sets: [("Warm-up", 1, warm, 0, "Easy"),
+                       ("Main", reps, rep, returning ? 30 : 25, "Even pace, breathe out fully every stroke"),
+                       ("Cool Down", 1, cool, 0, "Easy")],
+                shortVersion: "\(r(100)) easy, then as many \(rep)s as fit in 15 minutes with 25 s rest, \(r(50)) easy.",
+                notes: "Pick a pace you could hold for all of them. Even beats fast.")
+        case .long:
+            let minutes = Int((Double(long) / 100 * 2.3).rounded())
+            let main = returning ? r(Double(long)) : long
+            return PlannedSwim(
+                date: date, kind: .long, title: returning ? "First longer swim" : "Long swim: \(minutes) min",
+                focus: "Long swim", effort: "5/10", skill: "Relaxed rhythm, long exhale",
+                sets: [("Warm-up", 1, r(150), 0, "Easy"),
+                       ("Main", 1, main, 0, "About \(minutes) minutes without stopping. Slow is fine; stopping to breathe at the wall is fine if needed."),
+                       ("Cool Down", 1, cool, 0, "Easy backstroke or choice")],
+                shortVersion: "\(r(100)) easy, then one continuous swim of 15 minutes, \(r(50)) easy.",
+                notes: phase == .openWater ? "Long swim day. If you have a supervised group open water swim this week, it can replace this." : "Long swim day: the main endurance builder. Note what made you stop, if anything.")
+        }
+    }
+
+    // MARK: - Store
+
+    /// Replaces future, not-yet-done built-in workouts with a fresh plan. Coach workouts are left alone.
+    @MainActor
+    @discardableResult
+    static func generate(in context: ModelContext, profile: AthleteProfile, phases: [PhaseSpec], metrics: TrainingMetrics,
+                         currentLevel: Double?, today: Date = .now) throws -> [Workout] {
+        let start = Calendar.current.startOfDay(for: today)
+        let builtin = WorkoutSource.builtin.rawValue
+        let existing = try context.fetch(FetchDescriptor<Workout>(predicate: #Predicate { !$0.isCompleted && $0.scheduledDate >= start }))
+        let coachDays = Set(existing.filter { $0.source != builtin }.map { Calendar.current.startOfDay(for: $0.scheduledDate) })
+        for w in existing where w.source == builtin { context.delete(w) }
+
+        let phase = SeasonPlanner.currentPhase(in: phases, on: today)?.kind ?? .rebuild
+        let planned = plan(profile: profile, phase: phase, metrics: metrics, currentLevel: currentLevel, today: today)
+        var inserted: [Workout] = []
+        for p in planned where !coachDays.contains(Calendar.current.startOfDay(for: p.date)) {
+            let sets = p.sets.map { WorkoutSet(type: $0.type, reps: $0.reps, distance: $0.distance, rest: $0.rest, instructions: $0.cue) }
+            let w = Workout(scheduledDate: p.date, title: p.title, totalDistance: p.totalDistance, focus: p.focus,
+                            effortLevel: p.effort, sets: sets,
+                            notes: "\(p.notes)\n\n\(Workout.shortVersionPrefix) \(p.shortVersion)")
+            w.source = builtin
+            context.insert(w)
+            inserted.append(w)
+        }
+        try context.save()
+        return inserted
+    }
+
+    /// True when nothing at all is planned from today on (then the app fills the week automatically).
+    @MainActor
+    static func needsPlan(in context: ModelContext, today: Date = .now) -> Bool {
+        let start = Calendar.current.startOfDay(for: today)
+        let count = (try? context.fetchCount(FetchDescriptor<Workout>(predicate: #Predicate { !$0.isCompleted && $0.scheduledDate >= start }))) ?? 0
+        return count == 0
+    }
+}
+
+enum WorkoutSource: String {
+    case builtin, coach
+}
