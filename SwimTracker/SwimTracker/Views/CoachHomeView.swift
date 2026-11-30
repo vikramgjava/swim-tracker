@@ -34,6 +34,14 @@ struct CoachHomeView: View {
                         try? PlanActions.generateWeek(in: modelContext, sessions: Array(sessions), workouts: allWorkouts, phases: phases)
                     }
                     focusCard(next: next, snapshot: snapshot)
+                    if let warning = LoadWarning.message(strength: StrengthStore.shared.sessions, next: next) {
+                        Label(warning, systemImage: "exclamationmark.triangle.fill")
+                            .font(.subheadline)
+                            .foregroundStyle(.orange)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding()
+                            .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    }
                     if let last = sessions.first {
                         LastSwimReviewCard(session: last, previous: sessions.dropFirst().first, next: next)
                     }
@@ -520,5 +528,24 @@ struct WeeklyRecapCard: View {
         .padding()
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .accessibilityElement(children: .combine)
+    }
+}
+
+
+/// Simple swim + strength load check from Apple Health strength workouts.
+enum LoadWarning {
+    static func message(strength: [StrengthSession], next: Workout?, today: Date = .now) -> String? {
+        let cal = Calendar.current
+        let weekAgo = cal.date(byAdding: .day, value: -7, to: today) ?? today
+        let recent = strength.filter { $0.date >= weekAgo }
+        if recent.count >= 5 {
+            return "\(recent.count) strength sessions in 7 days. Keep the next swim easy."
+        }
+        if let next, next.focus.lowercased().contains("long"),
+           let yesterday = cal.date(byAdding: .day, value: -1, to: next.scheduledDate),
+           strength.contains(where: { cal.isDate($0.date, inSameDayAs: yesterday) && $0.minutes >= 45 }) {
+            return "Long swim the day after a long strength session. Start easy, or swap days."
+        }
+        return nil
     }
 }
