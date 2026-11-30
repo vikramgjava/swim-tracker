@@ -201,6 +201,19 @@ struct SessionHistoryRow: View {
                         Image(systemName: "applewatch")
                             .font(.caption2)
                             .foregroundStyle(.blue)
+                            .accessibilityLabel("From Apple Watch")
+                    }
+                    if session.isOpenWaterSwim {
+                        Image(systemName: "water.waves")
+                            .font(.caption2)
+                            .foregroundStyle(.teal)
+                            .accessibilityLabel("Open water")
+                    }
+                    if session.isTimeTrial == true {
+                        Image(systemName: "stopwatch")
+                            .font(.caption2)
+                            .foregroundStyle(.orange)
+                            .accessibilityLabel("Timed test")
                     }
                 }
 

@@ -28,6 +28,7 @@ struct SettingsView: View {
                 healthSection
                 remindersSection
                 planSection
+                aboutAppSection
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
@@ -245,6 +246,12 @@ struct SettingsView: View {
             Button("Reset Season Plan to Defaults", role: .destructive) {
                 showRegenerateConfirm = true
             }
+        }
+    }
+
+    private var aboutAppSection: some View {
+        Section {
+            LabeledContent("Version", value: "\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"))")
         }
     }
 

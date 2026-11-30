@@ -292,6 +292,7 @@ struct ChatView: View {
     private var starterPrompts: [String] {
         [
             "Plan my first week back in the pool",
+            "Weekly check-in: plan next week around my strength days",
             "How do I keep swimming from getting boring?",
             "Walk me through my season plan",
             "Should I join a masters group?"
