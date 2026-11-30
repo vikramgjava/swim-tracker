@@ -15,6 +15,13 @@ final class AppRouter {
     var selectedTab: AppTab = .dashboard
     /// A prompt to drop into the coach text field (set by the weekly check-in notification).
     var pendingCoachPrompt: String?
+    /// Section of the Statistics tab to scroll to (e.g. "ontrack", "fitter").
+    var statsAnchor: String?
+
+    func openStatistics(_ anchor: String) {
+        statsAnchor = anchor
+        selectedTab = .statistics
+    }
 }
 
 /// Schedules local workout reminders and the Sunday weekly check-in.

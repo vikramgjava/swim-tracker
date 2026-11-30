@@ -42,6 +42,9 @@ struct ContentView: View {
             if let tab = ProcessInfo.processInfo.environment["START_TAB"].flatMap(AppTab.init(rawValue:)) {
                 router.selectedTab = tab
             }
+            if let anchor = ProcessInfo.processInfo.environment["STATS_ANCHOR"] {
+                router.statsAnchor = anchor
+            }
             #endif
             await refreshInBackground()
         }

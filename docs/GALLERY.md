@@ -5,7 +5,7 @@ Simulator screenshots of the final build on a small iPhone. Demo data (`-seedDem
 | Screen | Light | Dark | Notes |
 |---|---|---|---|
 | Dashboard | <img src="screenshots/gallery/light-tab-dashboard.jpg" width="220"> | <img src="screenshots/gallery/dark-tab-dashboard.jpg" width="220"> | Next swim, this week, on track, trends, last swim, records, badges |
-| Statistics | <img src="screenshots/gallery/light-tab-statistics.jpg" width="220"> | <img src="screenshots/gallery/dark-tab-statistics.jpg" width="220"> | On-track chart with plan milestones, consistency calendar and more |
+| Statistics | <img src="screenshots/gallery/light-tab-statistics.jpg" width="220"> | <img src="screenshots/gallery/dark-tab-statistics.jpg" width="220"> | Range, What changed, then five questions (dark shot is the earlier layout) |
 | Plan | <img src="screenshots/gallery/light-tab-upcoming.jpg" width="220"> | <img src="screenshots/gallery/dark-tab-upcoming.jpg" width="220"> | This week's swims, season plan, race readiness |
 | Coach | <img src="screenshots/gallery/light-tab-coach.jpg" width="220"> | <img src="screenshots/gallery/dark-tab-coach.jpg" width="220"> | Verdict, next swim, focus, last swim, recap, Life happens |
 | Workout at the pool | <img src="screenshots/gallery/light-screen-workout.jpg" width="220"> | <img src="screenshots/gallery/dark-screen-workout.jpg" width="220"> | Large type, one set per row, 25-minute version |
@@ -27,3 +27,13 @@ Simulator screenshots of the final build on a small iPhone. Demo data (`-seedDem
 ## Claude on your Mac
 
 <img src="screenshots/gallery/light-screen-importplan.jpg" width="220"> Importing a plan written by Claude through the local MCP server.
+
+## Statistics, rebuilt around five questions
+
+Before (top of the old tab): <img src="screenshots/stats-before-top.jpg" width="200">
+
+After, section by section:
+
+| Top | On track | Fitter | Consistent | Efficient | Holding back | Records |
+|---|---|---|---|---|---|---|
+| <img src="screenshots/stats-after-top.jpg" width="150"> | <img src="screenshots/stats-after-ontrack.jpg" width="150"> | <img src="screenshots/stats-after-fitter.jpg" width="150"> | <img src="screenshots/stats-after-consistent.jpg" width="150"> | <img src="screenshots/stats-after-efficient.jpg" width="150"> | <img src="screenshots/stats-after-holding.jpg" width="150"> | <img src="screenshots/stats-after-records.jpg" width="150"> |

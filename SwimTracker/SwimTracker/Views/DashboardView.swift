@@ -134,7 +134,7 @@ struct DashboardView: View {
                     // 3. Am I improving?
                     OnTrackCard(projection: snapshot.projection, profile: profile,
                                 bestEver: sessions.filter { $0.date >= profile.seasonStart }.map(\.longestContinuousDistance).max())
-                        .onTapGesture { AppRouter.shared.selectedTab = .statistics }
+                        .onTapGesture { AppRouter.shared.openStatistics("ontrack") }
 
                     trendTiles
 
@@ -316,7 +316,7 @@ struct DashboardView: View {
                 .foregroundStyle(.secondary)
         }
         .contentShape(Rectangle())
-        .onTapGesture { AppRouter.shared.selectedTab = .statistics }
+        .onTapGesture { AppRouter.shared.openStatistics("fitter") }
     }
 
     private func personalRecords(metrics: TrainingMetrics) -> [PersonalRecord] {

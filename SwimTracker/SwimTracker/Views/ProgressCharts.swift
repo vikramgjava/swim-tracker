@@ -16,6 +16,10 @@ struct ChartSwim: Identifiable {
     let isOpenWater: Bool
     let waterTempF: Double?
     var isTimeTrial: Bool = false
+    var effort: Int = 5
+    /// Average pace per 100 yd for the whole swim (lap data when available, else time / distance).
+    var avgPace: Double? = nil
+    var hasHeartRate: Bool = false
 
     @MainActor
     static func build(from sessions: [SwimSession]) -> [ChartSwim] {
@@ -41,7 +45,10 @@ struct ChartSwim: Identifiable {
                 reasons: StopReason.parse(s.stopReason),
                 isOpenWater: s.isOpenWaterSwim,
                 waterTempF: s.waterTemperatureF,
-                isTimeTrial: s.isTimeTrial ?? false
+                isTimeTrial: s.isTimeTrial ?? false,
+                effort: s.difficulty,
+                avgPace: detail?.averagePace ?? (s.distance > 0 && s.duration > 0 ? s.duration / (s.distance / 100) : nil),
+                hasHeartRate: detail?.averageHeartRate != nil
             )
         }
     }
@@ -76,6 +83,8 @@ struct LongestSwimChart: View {
     let swims: [ChartSwim]
     let phases: [PhaseSpec]
     let profile: AthleteProfile
+    /// Live projection from today, drawn as a purple dashed line.
+    var projection: EnduranceProjection? = nil
 
     private struct WeekBest: Identifiable { let id: Date; let yards: Double }
     private struct Milestone: Identifiable { let id: Int; let date: Date; let yards: Double; let name: String }
@@ -135,6 +144,13 @@ struct LongestSwimChart: View {
                         .foregroundStyle(Color.accentColor)
                         .symbolSize(20)
                 }
+                if let projection {
+                    ForEach(Array(projection.adaptiveLine(from: .now, to: end, goal: profile.goalDistance).enumerated()), id: \.offset) { _, pt in
+                        LineMark(x: .value("Date", pt.date), y: .value("Yards", pt.yards), series: .value("Series", "Projection"))
+                            .foregroundStyle(.purple)
+                            .lineStyle(StrokeStyle(lineWidth: 2, dash: [3, 3]))
+                    }
+                }
                 RuleMark(x: .value("Today", Date.now))
                     .foregroundStyle(.secondary.opacity(0.5))
             }
@@ -145,7 +161,7 @@ struct LongestSwimChart: View {
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .accessibilityLabel("Longest continuous swim each week compared with the plan's milestones")
             .accessibilityValue(bests.last.map { "Latest weekly best \(Int($0.yards)) yards; goal \(Int(profile.goalDistance)) yards" } ?? "No swims yet this season")
-            chartCaption("Blue: your longest swim each week. Dashed: the plan from milestone to milestone. Green: \(Int(profile.goalDistance).formatted()) yd goal.")
+            chartCaption("Blue: your longest swim each week. Grey dashed: the plan, milestone to milestone (flags). Purple dashed: where you're heading at your current rate. Green: \(Int(profile.goalDistance).formatted()) yd goal.")
         }
     }
 }
