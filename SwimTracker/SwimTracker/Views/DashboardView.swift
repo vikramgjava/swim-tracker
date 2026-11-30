@@ -284,9 +284,23 @@ struct DashboardView: View {
 
     // MARK: - Trends
 
+    @ViewBuilder
     private var trendTiles: some View {
         let series = WeeklySeries.make(sessions: Array(sessions))
-        return VStack(alignment: .leading, spacing: 8) {
+        if series.swims.compactMap({ $0 }).count < 2 {
+            Label("Trends appear after two weeks with swims. Week one is about turning up.", systemImage: "chart.line.uptrend.xyaxis")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        } else {
+            trendGrid(series)
+        }
+    }
+
+    private func trendGrid(_ series: WeeklySeries) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
             Text("Trends")
                 .font(.headline)
                 .accessibilityAddTraits(.isHeader)
