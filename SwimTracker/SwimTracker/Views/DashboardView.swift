@@ -104,30 +104,45 @@ struct DashboardView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 20) {
-                    // Consistency first: did I keep the week?
+                    let profile = ProfileStore.shared.profile
+                    let phaseSpecs = phases.map(\.snapshot)
+                    let snapshot = ProgressSnapshot.make(sessions: sessions.map(SessionPoint.init), workouts: allWorkouts.map(WorkoutPoint.init),
+                                                         profile: profile, phases: phaseSpecs)
+                    let today = Calendar.current.startOfDay(for: .now)
+                    let nextSwim = allWorkouts.first { !$0.isCompleted && $0.scheduledDate >= today }
+                    let weekStart = SeasonCalendar.weekStart(for: .now)
+                    let weekEnd = Calendar.current.date(byAdding: .day, value: 7, to: weekStart) ?? weekStart
+
+                    // 1. What do I do next?
+                    NextSwimCard(workout: nextSwim) {
+                        try? PlanActions.generateWeek(in: modelContext, sessions: Array(sessions), workouts: allWorkouts, phases: phases)
+                    }
+
+                    // 2. This week: days, kept week, streak
                     ConsistencyCard(
-                        metrics: TrainingMetrics.compute(swimSessions: Array(sessions), workouts: allWorkouts, profile: ProfileStore.shared.profile),
-                        profile: ProfileStore.shared.profile,
-                        phaseName: SeasonPlanner.currentPhase(in: phases.map(\.snapshot)).map { "\($0.name) phase" },
+                        metrics: snapshot.metrics,
+                        profile: profile,
+                        phaseName: SeasonPlanner.currentPhase(in: phaseSpecs).map { "\($0.name) phase" },
+                        weekWorkouts: allWorkouts.filter { $0.scheduledDate >= weekStart && $0.scheduledDate < weekEnd },
+                        weekSessions: sessions.filter { $0.date >= weekStart && $0.date < weekEnd },
                         onAskCoach: { prompt in
                             AppRouter.shared.pendingCoachPrompt = prompt
                             AppRouter.shared.selectedTab = .coach
                         }
                     )
 
-                    // Goal Progress (hero element)
-                    if !sessions.isEmpty {
-                        goalProgressSection
-                    }
+                    // 3. Am I improving?
+                    OnTrackCard(projection: snapshot.projection, profile: profile)
+                        .onTapGesture { AppRouter.shared.selectedTab = .statistics }
 
-                    // Weekly Endurance Target
-                    if !sessions.isEmpty {
-                        WeeklyEnduranceCard(sessions: sessions, enduranceTargets: enduranceTargets)
-                    }
+                    trendTiles
 
-                    // Recent Performance Trends
-                    if sessions.contains(where: { $0.analysis != nil }) {
-                        RecentTrendsCard(sessions: sessions)
+                    if let last = sessions.first {
+                        let records = personalRecords(metrics: snapshot.metrics)
+                        LastSwimCard(last: last, previous: sessions.dropFirst().first, records: records)
+                        if !records.isEmpty {
+                            RecordsCard(records: records)
+                        }
                     }
 
                     // HealthKit import banner
@@ -151,19 +166,13 @@ struct DashboardView: View {
                         .buttonStyle(.plain)
                     }
 
-                    // Distance stats
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 16) {
-                        StatCard(title: "This Week", value: String(format: "%.0fyd", weeklyDistance), icon: "calendar", color: .blue)
-                        StatCard(title: "This Month", value: String(format: "%.0fyd", monthlyDistance), icon: "calendar.badge.clock", color: .teal)
-                    }
-
                     // Recent swims
                     if !sessions.isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
                             Text("Recent Sessions")
                                 .font(.headline)
 
-                            ForEach(sessions.prefix(5)) { session in
+                            ForEach(sessions.prefix(3)) { session in
                                 NavigationLink(value: session) {
                                     HStack {
                                         VStack(alignment: .leading) {
@@ -268,6 +277,37 @@ struct DashboardView: View {
                 }
             }
         }
+    }
+
+    // MARK: - Trends
+
+    private var trendTiles: some View {
+        let series = WeeklySeries.make(sessions: Array(sessions))
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("Trends")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
+                TrendTileView(title: "Longest continuous", tile: .make(weekly: series.longest), format: { "\(Int($0).formatted()) yd" })
+                TrendTileView(title: "Easy pace /100 yd", tile: .make(weekly: series.easyPace), format: { formatPace($0) }, lowerIsBetter: true, tint: .teal)
+                TrendTileView(title: "Weekly yards", tile: .make(weekly: series.yards), format: { "\(Int($0).formatted())" }, tint: .indigo)
+                TrendTileView(title: "Swims per week", tile: .make(weekly: series.swims), format: { "\(Int($0))" }, tint: .green)
+                TrendTileView(title: "Projected mile", tile: .make(weekly: series.mile), format: { formatMinutes($0) }, lowerIsBetter: true, tint: .orange)
+            }
+            Text("Tap a card above for the full charts in Statistics. Changes compare with the average of the previous 4 weeks.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { AppRouter.shared.selectedTab = .statistics }
+    }
+
+    private func personalRecords(metrics: TrainingMetrics) -> [PersonalRecord] {
+        let swims = sessions.map { s in
+            PersonalRecords.Swim(date: s.date, distance: s.distance, minutes: s.duration, longest: s.longestContinuousDistance,
+                                 setPaces: (s.detailedData?.sets ?? []).map { (distance: $0.totalDistance, seconds: $0.totalDuration) })
+        }
+        return PersonalRecords.compute(swims: swims, weeks: metrics.seasonWeeks)
     }
 
     // MARK: - Goal Progress

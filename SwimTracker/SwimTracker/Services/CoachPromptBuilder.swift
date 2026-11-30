@@ -9,6 +9,7 @@ struct CoachContext {
     var today: Date = .now
     var strengthSessions: [StrengthSession] = []
     var timeTrials: [(date: Date, distance: Double, minutes: Double)] = []
+    var projection: EnduranceProjection? = nil
 }
 
 struct CoachNoteSnapshot {
@@ -91,6 +92,14 @@ enum CoachPromptBuilder {
             s += "- Days since last swim: \(d)\n"
         } else {
             s += "- No swims logged yet.\n"
+        }
+        if let proj = c.projection {
+            if let level = proj.currentLevel {
+                s += "- Current level (weighted recent weeks): \(Int(level)) yd; the plan expects about \(Int(proj.expectedNow)) yd now"
+                if let gain = proj.weeklyGain { s += "; gaining about \(Int(gain)) yd per week" }
+                s += ".\n"
+            }
+            s += "- Projection: \(proj.summary(goal: p.goalDistance))\n"
         }
         if m.openWaterSwims > 0 {
             s += "- Open water swims this season: \(m.openWaterSwims)"

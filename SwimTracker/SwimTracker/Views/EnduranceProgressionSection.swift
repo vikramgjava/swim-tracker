@@ -10,6 +10,7 @@ struct EnduranceChartPoint: Identifiable {
     let fixedPlan: Double
     let adaptivePlan: Double
     let actual: Double?
+    var coachTarget: Double? = nil
 }
 
 // MARK: - Endurance Progression Section
@@ -17,6 +18,7 @@ struct EnduranceChartPoint: Identifiable {
 struct EnduranceProgressionSection: View {
     let sessions: [SwimSession]
     var enduranceTargets: [EnduranceTarget] = []
+    var phases: [PhaseSpec] = []
 
     @State private var showAllWeeks = false
 
@@ -74,32 +76,34 @@ struct EnduranceProgressionSection: View {
         return best ?? startingEndurance
     }
 
+    /// Live projection, the same one the Dashboard and the coach use.
+    private var projection: EnduranceProjection {
+        let plan = PlanCurve(profile: profile, phases: phases)
+        let bests = ProgressSnapshot.weeklyBests(sessions.map(SessionPoint.init), since: trainingStart)
+        return EnduranceProjection.compute(weeklyBests: bests, plan: plan, profile: profile)
+    }
+
     private var chartData: [EnduranceChartPoint] {
         let calendar = Self.sundayCalendar
-        let best = currentBest
         let curWeek = currentWeekNumber
-        let weeksLeft = totalWeeks - curWeek
+        let plan = PlanCurve(profile: profile, phases: phases)
+        let proj = projection
+        let line = proj.adaptiveLine(from: .now, to: goalDate, goal: goalDistance)
         var points: [EnduranceChartPoint] = []
 
         for week in 0...totalWeeks {
             let weekStart = calendar.date(byAdding: .weekOfYear, value: week, to: trainingStart)!
             let weekEnd = calendar.date(byAdding: .day, value: 6, to: weekStart)!
 
-            let fixedTarget = startingEndurance + fixedWeeklyIncrease * Double(week)
+            // Plan line: the season plan's milestones (same curve as the Dashboard "On track?").
+            let fixedTarget = plan.value(at: weekStart)
 
+            // Adaptive line: history up to now, then the live projection at the current weekly gain.
             let adaptiveTarget: Double = {
-                // Use coach target if available (with interpolation)
-                if let coachVal = coachService.coachTarget(forWeek: week) {
-                    return coachVal
-                }
-                // Fall back to adaptive formula
                 if week <= curWeek {
                     return bestUpToDate(weekEnd)
-                } else {
-                    guard weeksLeft > 0 else { return goalDistance }
-                    let elapsed = week - curWeek
-                    return best + (goalDistance - best) / Double(weeksLeft) * Double(elapsed)
                 }
+                return line.last(where: { $0.date <= weekStart })?.yards ?? line.last?.yards ?? bestUpToDate(weekEnd)
             }()
 
             let actual: Double? = {
@@ -112,7 +116,8 @@ struct EnduranceProgressionSection: View {
 
             points.append(EnduranceChartPoint(
                 id: week, weekStart: weekStart, weekEnd: weekEnd,
-                fixedPlan: fixedTarget, adaptivePlan: adaptiveTarget, actual: actual
+                fixedPlan: fixedTarget, adaptivePlan: adaptiveTarget, actual: actual,
+                coachTarget: coachService.coachTarget(forWeek: week)
             ))
         }
         return points
@@ -145,9 +150,12 @@ struct EnduranceProgressionSection: View {
             VStack(alignment: .leading, spacing: 16) {
                 // Legend
                 HStack(spacing: 14) {
-                    legendItem(color: .gray, label: "Fixed Plan", dashed: true)
-                    legendItem(color: .purple, label: hasCoachTargets ? "Coach Plan" : "Adaptive", dashed: true)
+                    legendItem(color: .gray, label: "Plan", dashed: true)
+                    legendItem(color: .purple, label: "At current rate", dashed: true)
                     legendItem(color: .purple, label: "Actual", dashed: false)
+                    if hasCoachTargets {
+                        legendItem(color: .orange, label: "Coach", dashed: false)
+                    }
                 }
 
                 // Chart
@@ -191,6 +199,14 @@ struct EnduranceProgressionSection: View {
                         )
                         .foregroundStyle(.purple)
                         .symbolSize(40)
+                    }
+
+                    // Coach weekly targets, shown separately (they no longer replace the live projection)
+                    ForEach(data.filter { $0.coachTarget != nil }) { point in
+                        PointMark(x: .value("Week", point.id), y: .value("Distance", point.coachTarget!))
+                            .symbol(.square)
+                            .symbolSize(18)
+                            .foregroundStyle(.orange)
                     }
 
                     // Current week marker
@@ -244,6 +260,10 @@ struct EnduranceProgressionSection: View {
                 .accessibilityLabel("Endurance progression chart: planned and actual longest continuous swim per week")
                     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
 
+                Text(projection.summary(goal: goalDistance))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+
                 // Current status summary
                 HStack(spacing: 0) {
                     VStack(spacing: 2) {
@@ -268,7 +288,7 @@ struct EnduranceProgressionSection: View {
                     .frame(maxWidth: .infinity)
 
                     VStack(spacing: 2) {
-                        Text("Next (Adaptive)")
+                        Text("Next (at rate)")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                         Text("\(Int(nextWeekTarget))yd")

@@ -5,6 +5,8 @@ struct ConsistencyCard: View {
     let metrics: TrainingMetrics
     let profile: AthleteProfile
     var phaseName: String?
+    var weekWorkouts: [Workout] = []
+    var weekSessions: [SwimSession] = []
     var onAskCoach: ((String) -> Void)?
 
     private var week: WeekRecord? { metrics.currentWeek }
@@ -22,6 +24,7 @@ struct ConsistencyCard: View {
                 }
             }
 
+            WeekStrip(workouts: weekWorkouts, sessions: weekSessions, profile: profile)
             swimDots
 
             Text(keptMessage)

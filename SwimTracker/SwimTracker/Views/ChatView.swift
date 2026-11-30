@@ -584,7 +584,9 @@ struct ChatView: View {
             metrics: TrainingMetrics.compute(swimSessions: Array(sessions), workouts: allWorkouts, profile: profile),
             strengthSessions: StrengthStore.shared.sessions,
             timeTrials: sessions.filter { $0.isTimeTrial == true }.sorted { $0.date < $1.date }
-                .map { (date: $0.date, distance: $0.distance, minutes: $0.duration) }
+                .map { (date: $0.date, distance: $0.distance, minutes: $0.duration) },
+            projection: ProgressSnapshot.make(sessions: sessions.map(SessionPoint.init), workouts: allWorkouts.map(WorkoutPoint.init),
+                                              profile: profile, phases: phases.map(\.snapshot)).projection
         )
     }
 

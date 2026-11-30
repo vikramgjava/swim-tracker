@@ -70,6 +70,7 @@
 		B18E98FC879C7E6D0DD28FDA /* WeekPlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = B08E98FC879C7E6D0DD28FDA /* WeekPlanner.swift */; };
 		C0E72F4DDD385536C066C01A /* ProgressAnalyticsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C004D199E1BE111D547DFAAF /* ProgressAnalyticsTests.swift */; };
 		B1C814F54ED213A328E49A35 /* PlanViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0C814F54ED213A328E49A35 /* PlanViews.swift */; };
+		B112C8AA5A2FA95F1E904D22 /* DashboardCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = B012C8AA5A2FA95F1E904D22 /* DashboardCards.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -149,6 +150,7 @@
 		B08E98FC879C7E6D0DD28FDA /* WeekPlanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeekPlanner.swift; sourceTree = "<group>"; };
 		C004D199E1BE111D547DFAAF /* ProgressAnalyticsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressAnalyticsTests.swift; sourceTree = "<group>"; };
 		B0C814F54ED213A328E49A35 /* PlanViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanViews.swift; sourceTree = "<group>"; };
+		B012C8AA5A2FA95F1E904D22 /* DashboardCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardCards.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -212,6 +214,7 @@
 		A1B2C3D400000023 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				B012C8AA5A2FA95F1E904D22 /* DashboardCards.swift */,
 				B0C814F54ED213A328E49A35 /* PlanViews.swift */,
 				B096F14B17521727C019508A /* OnboardingView.swift */,
 				B0CDE3BFB4D58B1EBACB89F1 /* ProgressCharts.swift */,
@@ -405,6 +408,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B112C8AA5A2FA95F1E904D22 /* DashboardCards.swift in Sources */,
 				B1C814F54ED213A328E49A35 /* PlanViews.swift in Sources */,
 				B18E98FC879C7E6D0DD28FDA /* WeekPlanner.swift in Sources */,
 				B10B30B8E0EBCBBD1EA2A5D1 /* ProgressAnalytics.swift in Sources */,

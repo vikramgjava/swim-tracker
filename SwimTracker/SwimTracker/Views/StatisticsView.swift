@@ -86,7 +86,7 @@ struct StatisticsView: View {
                                     .padding(.horizontal)
                                     .padding(.top, 8)
                                     .accessibilityAddTraits(.isHeader)
-                                EnduranceProgressionSection(sessions: allSessions, enduranceTargets: enduranceTargets)
+                                EnduranceProgressionSection(sessions: allSessions, enduranceTargets: enduranceTargets, phases: phaseSpecs)
                                 weeklyComparisonSection
                                 monthlyComparisonSection
                                 paceAnalysisSection
