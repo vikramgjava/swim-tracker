@@ -5,6 +5,7 @@ import SwiftData
 struct SeasonPlanSummary: View {
     let phases: [SeasonPhase]
     var today: Date = .now
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var profile: AthleteProfile { ProfileStore.shared.profile }
 
@@ -13,20 +14,19 @@ struct SeasonPlanSummary: View {
             let weeksLeft = SeasonPlanner.weeksRemaining(in: current, from: today)
             let daysToEvent = SeasonCalendar.days(from: today, to: profile.eventDate)
             VStack(alignment: .leading, spacing: 10) {
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Label(current.name, systemImage: current.kind.systemImage)
-                            .font(.headline)
-                            .fixedSize()
-                        Spacer()
-                        Text(weeksLeft == 1 ? "1 week left" : "\(weeksLeft) weeks left")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .fixedSize()
-                    }
+                if dynamicTypeSize.isAccessibilitySize {
                     VStack(alignment: .leading, spacing: 2) {
                         Label(current.name, systemImage: current.kind.systemImage)
                             .font(.headline)
+                        Text(weeksLeft == 1 ? "1 week left" : "\(weeksLeft) weeks left")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                } else {
+                    HStack(alignment: .firstTextBaseline) {
+                        Label(current.name, systemImage: current.kind.systemImage)
+                            .font(.headline)
+                        Spacer(minLength: 8)
                         Text(weeksLeft == 1 ? "1 week left" : "\(weeksLeft) weeks left")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)

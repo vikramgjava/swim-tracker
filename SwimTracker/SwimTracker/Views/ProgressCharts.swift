@@ -195,6 +195,7 @@ struct ConsistencyCalendar: View {
                         .accessibilityLabel("Week of \(week.weekStart.formatted(.dateTime.month().day())): \(week.swims) swims, \(week.kept ? "kept" : "not kept")")
                     }
                 }
+                .dynamicTypeSize(...DynamicTypeSize.large)
                 chartCaption("Each column is a week (oldest left). Filled squares are swim days; a green dot means the week was kept (\(profile.minimumWeekSwims)+ swims of \(profile.minimumSwimMinutes)+ min).")
             }
         }

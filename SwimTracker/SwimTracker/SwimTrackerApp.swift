@@ -3,6 +3,14 @@ import SwiftData
 
 @main
 struct SwimTrackerApp: App {
+    init() {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-seedDemoData") {
+            UserDefaults.standard.set(true, forKey: "didOnboard.v1")
+        }
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()
