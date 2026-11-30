@@ -190,7 +190,7 @@ struct ChatView: View {
                     }
                 }
             }
-            .onChange(of: service.proposedWorkouts.count) {
+            .onChange(of: service.proposedWorkouts.map(\.id)) {
                 if !service.proposedWorkouts.isEmpty {
                     withAnimation {
                         cardWorkouts = service.proposedWorkouts

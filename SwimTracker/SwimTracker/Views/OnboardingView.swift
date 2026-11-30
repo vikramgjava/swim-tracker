@@ -187,7 +187,9 @@ struct OnboardingView: View {
     }
 
     private func finish() {
-        APIKeyStore.apiKey = apiKey
+        if !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            APIKeyStore.apiKey = apiKey
+        }
         store.profile.trainingStartDate = SeasonCalendar.weekStart(for: .now)
         SeasonPlanStore.regenerate(modelContext, profile: store.profile)
         Haptics.success()

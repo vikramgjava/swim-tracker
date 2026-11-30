@@ -18,14 +18,19 @@ struct CoachNoteSnapshot {
 }
 
 enum CoachPromptBuilder {
-    static let isoFormatter: DateFormatter = {
+    private static let isoFormatterStorage: DateFormatter = {
         let f = DateFormatter()
         f.calendar = Calendar(identifier: .gregorian)
         f.locale = Locale(identifier: "en_US_POSIX")
-        f.timeZone = .current
         f.dateFormat = "yyyy-MM-dd"
         return f
     }()
+
+    /// yyyy-MM-dd in the device's current time zone (re-read each time in case the user travels).
+    static var isoFormatter: DateFormatter {
+        isoFormatterStorage.timeZone = .current
+        return isoFormatterStorage
+    }
 
     static func iso(_ date: Date) -> String { isoFormatter.string(from: date) }
 

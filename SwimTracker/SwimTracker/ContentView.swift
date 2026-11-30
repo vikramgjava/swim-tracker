@@ -32,7 +32,6 @@ struct ContentView: View {
         }
         .task {
             UnitMigration.migrateIfNeeded(modelContext: modelContext)
-            APIKeyStore.migrateFromUserDefaults()
             SeasonPlanStore.ensurePlan(modelContext, profile: ProfileStore.shared.profile)
             #if DEBUG
             if DemoData.isRequested { didOnboard = true }
@@ -41,7 +40,6 @@ struct ContentView: View {
                 router.selectedTab = tab
             }
             #endif
-            NotificationService.shared.activate()
             await refreshInBackground()
         }
         .onChange(of: scenePhase) { _, phase in

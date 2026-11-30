@@ -88,6 +88,7 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
             var comps = DateComponents()
             comps.weekday = 1
             comps.hour = 18
+            comps.minute = 0
             let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: true)
             await add(UNNotificationRequest(identifier: Self.weeklyCheckInID, content: content, trigger: trigger))
         }

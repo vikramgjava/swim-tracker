@@ -226,6 +226,7 @@ final class AnthropicService {
         errorMessage = nil
         workoutsUpdated = false
         lastActions = []
+        proposedWorkouts = []
         defer { isLoading = false }
 
         var messages: [[String: Any]] = []
@@ -293,8 +294,10 @@ final class AnthropicService {
         if !finalText.isEmpty && !lastActions.isEmpty {
             finalText += "\n\n" + lastActions.map { "✓ \($0)" }.joined(separator: "\n")
         }
-        if !choices.isEmpty {
+        if choices.count >= 2 {
             finalText += "\n\n" + Self.choicesBlock(choices)
+        } else if let only = choices.first {
+            finalText += "\n\n" + (only.detail.isEmpty ? only.title : "\(only.title): \(only.detail)")
         }
         if finalText.isEmpty {
             if !proposedWorkouts.isEmpty {
@@ -438,9 +441,11 @@ final class AnthropicService {
         guard let changes = input["phases"] as? [[String: Any]] else { return "Error: no phases given" }
         let phases = SeasonPlanStore.fetch(modelContext)
         var changed: [String] = []
+        var changedOrders: Set<Int> = []
         for change in changes {
             guard let name = change["phase"] as? String, let kind = PhaseKind.from(name: name),
                   let phase = phases.first(where: { $0.kind == kind }) else { continue }
+            changedOrders.insert(phase.order)
             let newStart = Self.parseISODate(change["start_date"] as? String) ?? phase.startDate
             let newEnd = Self.parseISODate(change["end_date"] as? String) ?? phase.endDate
             guard newStart <= newEnd else { continue }
@@ -451,6 +456,14 @@ final class AnthropicService {
             if let met = change["milestone_met"] as? Bool { phase.milestoneMet = met }
             phase.updatedAt = .now
             changed.append(phase.name)
+        }
+        // Keep phases back to back: neighbours of changed phases move to close gaps and overlaps.
+        let fixed = SeasonPlanner.makeContiguous(phases.map(\.snapshot), changed: changedOrders)
+        for spec in fixed {
+            if let phase = phases.first(where: { $0.order == spec.order }) {
+                phase.startDate = spec.startDate
+                phase.endDate = spec.endDate
+            }
         }
         do {
             try modelContext.save()

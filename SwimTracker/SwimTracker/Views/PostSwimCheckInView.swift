@@ -101,6 +101,7 @@ struct PostSwimCheckInView: View {
             }
         }
         .presentationDetents([.large])
+        .interactiveDismissDisabled()
     }
 
     private func save() {

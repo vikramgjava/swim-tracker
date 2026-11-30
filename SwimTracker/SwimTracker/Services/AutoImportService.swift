@@ -50,9 +50,20 @@ final class AutoImportService {
         guard !newWorkouts.isEmpty else { return 0 }
 
         var imported: [SwimSession] = []
+        var manualSessions = existing.filter { $0.healthKitId == nil }
         for workout in newWorkouts {
             let basics = healthKit.extractWorkoutData(workout: workout)
             let details = await healthKit.fetchWorkoutDetails(for: workout)
+
+            // Already logged by hand (Log Swim or Mark Complete)? Attach the watch data instead of adding a duplicate.
+            if let index = Self.matchingManualSession(date: basics.date, distance: basics.distance, in: manualSessions) {
+                let manual = manualSessions.remove(at: index)
+                manual.healthKitId = workout.uuid.uuidString
+                if let details { manual.detailedData = details }
+                manual.applyHealthKitMetadata(from: workout)
+                continue
+            }
+
             let effort = await healthKit.fetchEffortScore(for: workout)
             let planned = Self.matchPlannedWorkout(for: basics.date, in: modelContext)
 
@@ -94,15 +105,26 @@ final class AutoImportService {
         return imported.count
     }
 
-    /// An incomplete planned workout on the same day as the swim, else within a day either side.
+    /// An incomplete planned workout on the same day as the swim, else one planned for the day before
+    /// (a swim done a day late). Never a future day's workout.
     static func matchPlannedWorkout(for date: Date, in context: ModelContext) -> Workout? {
         let open = (try? context.fetch(FetchDescriptor<Workout>(predicate: #Predicate { !$0.isCompleted }))) ?? []
-        let calendar = Calendar.current
-        if let sameDay = open.first(where: { calendar.isDate($0.scheduledDate, inSameDayAs: date) }) {
-            return sameDay
+        return matchPlanned(for: date, among: open.map { ($0.scheduledDate, $0) }).map { $0 }
+    }
+
+    static func matchPlanned<T>(for date: Date, among candidates: [(Date, T)], calendar: Calendar = .current) -> T? {
+        if let sameDay = candidates.first(where: { calendar.isDate($0.0, inSameDayAs: date) }) {
+            return sameDay.1
         }
-        return open
-            .filter { abs($0.scheduledDate.timeIntervalSince(calendar.startOfDay(for: date))) <= 36 * 3600 }
-            .min { abs($0.scheduledDate.timeIntervalSince(date)) < abs($1.scheduledDate.timeIntervalSince(date)) }
+        guard let yesterday = calendar.date(byAdding: .day, value: -1, to: date) else { return nil }
+        return candidates.first(where: { calendar.isDate($0.0, inSameDayAs: yesterday) })?.1
+    }
+
+    /// A hand-logged session on the same day whose distance is within 25% (or 200 yd) of the watch swim.
+    static func matchingManualSession(date: Date, distance: Double, in sessions: [SwimSession], calendar: Calendar = .current) -> Int? {
+        sessions.firstIndex { s in
+            calendar.isDate(s.date, inSameDayAs: date)
+                && abs(s.distance - distance) <= max(200, distance * 0.25)
+        }
     }
 }

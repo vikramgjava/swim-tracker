@@ -84,3 +84,41 @@ final class SeasonPlannerTests: XCTestCase {
         XCTAssertEqual(SeasonCalendar.startOfWeek(number: 2, seasonStart: start), date(2026, 12, 13))
     }
 }
+
+@MainActor
+final class PlanEditingTests: XCTestCase {
+    private let cal = SeasonCalendar.calendar
+    private func date(_ y: Int, _ m: Int, _ d: Int) -> Date { cal.date(from: DateComponents(year: y, month: m, day: d))! }
+
+    func testExtendingAPhasePushesTheNextOneAndStaysContiguous() {
+        var profile = AthleteProfile.default
+        profile.trainingStartDate = date(2026, 11, 29)
+        profile.eventDate = date(2027, 9, 25)
+        var phases = SeasonPlanner.generate(profile: profile)
+        let baseIndex = phases.firstIndex { $0.kind == .base }!
+        phases[baseIndex].endDate = cal.date(byAdding: .day, value: 21, to: phases[baseIndex].endDate)!
+        let fixed = SeasonPlanner.makeContiguous(phases, changed: [phases[baseIndex].order])
+        for (a, b) in zip(fixed, fixed.dropFirst()) {
+            XCTAssertEqual(SeasonCalendar.days(from: a.endDate, to: b.startDate), 1, "\(a.name) -> \(b.name)")
+            XCTAssertLessThanOrEqual(b.startDate, b.endDate)
+        }
+        XCTAssertEqual(fixed[baseIndex].endDate, phases[baseIndex].endDate)
+    }
+
+    func testMovingAPhaseStartTrimsThePreviousOne() {
+        var profile = AthleteProfile.default
+        profile.trainingStartDate = date(2026, 11, 29)
+        var phases = SeasonPlanner.generate(profile: profile)
+        phases[1].startDate = cal.date(byAdding: .day, value: 14, to: phases[1].startDate)!
+        let fixed = SeasonPlanner.makeContiguous(phases, changed: [phases[1].order])
+        XCTAssertEqual(SeasonCalendar.days(from: fixed[0].endDate, to: fixed[1].startDate), 1)
+        XCTAssertEqual(fixed[1].startDate, phases[1].startDate)
+    }
+
+    func testPlannedWorkoutMatchingNeverUsesAFutureDay() {
+        let tue = date(2026, 12, 1), wed = date(2026, 12, 2), mon = date(2026, 11, 30)
+        XCTAssertNil(AutoImportService.matchPlanned(for: tue, among: [(wed, "wed")]))
+        XCTAssertEqual(AutoImportService.matchPlanned(for: tue, among: [(wed, "wed"), (tue, "tue")]), "tue")
+        XCTAssertEqual(AutoImportService.matchPlanned(for: tue, among: [(mon, "mon")]), "mon")
+    }
+}

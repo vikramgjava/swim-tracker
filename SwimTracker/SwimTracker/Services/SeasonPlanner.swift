@@ -102,6 +102,25 @@ enum SeasonPlanner {
                          focus: focus, milestone: milestone)
     }
 
+    /// Makes phases contiguous after some were edited. Edited phases keep their dates; unedited neighbours
+    /// are trimmed or extended to meet them. Every phase keeps at least one day.
+    static func makeContiguous(_ phases: [PhaseSpec], changed: Set<Int>, calendar: Calendar = SeasonCalendar.calendar) -> [PhaseSpec] {
+        var p = phases.sorted { $0.order < $1.order }
+        guard p.count > 1 else { return p }
+        func day(_ d: Date, _ n: Int) -> Date { calendar.date(byAdding: .day, value: n, to: calendar.startOfDay(for: d)) ?? d }
+        for i in 1..<p.count {
+            let prev = p[i - 1], cur = p[i]
+            if changed.contains(cur.order) && !changed.contains(prev.order) {
+                p[i - 1].endDate = day(cur.startDate, -1)
+                if p[i - 1].endDate < p[i - 1].startDate { p[i - 1].startDate = p[i - 1].endDate }
+            } else {
+                p[i].startDate = day(p[i - 1].endDate, 1)
+                if p[i].endDate < p[i].startDate { p[i].endDate = p[i].startDate }
+            }
+        }
+        return p
+    }
+
     /// The phase that contains `date`; before the plan starts the first phase, after it ends the last.
     static func currentPhase(in phases: [PhaseSpec], on date: Date = .now) -> PhaseSpec? {
         let sorted = phases.sorted { $0.order < $1.order }
