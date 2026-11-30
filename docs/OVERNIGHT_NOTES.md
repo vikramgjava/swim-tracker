@@ -15,7 +15,7 @@ in the working tree and kept out of every commit (commits use HEAD's pbxproj plu
 | E. iCloud | Skipped on purpose (see below) |
 | Statistics charts | Done: 9 new charts |
 | Onboarding (exploratory) | Done |
-| TestFlight | Uploaded 3.2 (202611300004) at 00:06 PT from commit dc83e2e, internal testing only |
+| TestFlight | 3.2 (202611300030) uploaded 00:32 PT from commit b4a6e1d — **install this one**. An earlier 3.2 (202611300004, 00:06 PT, dc83e2e) lacks the encryption key and the review fixes. Internal testing only. |
 
 ## Verified
 - `xcodebuild build` (simulator) succeeds after every commit.
@@ -35,6 +35,19 @@ in the working tree and kept out of every commit (commits use HEAD's pbxproj plu
 - API key migration: a key in the app's UserDefaults moved to the Keychain and was removed from UserDefaults
   (signed simulator build; unsigned builds cannot use the Keychain).
 - Screens walked in the simulator in light, dark and accessibility-large text with demo data.
+
+## Code review fixes (commit b4a6e1d)
+A review of the branch found and I fixed: check-in sheet reappearing after a swipe; an extra swim marking
+the next day's planned workout done; Watch import duplicating a hand-logged swim; onboarding able to clear a
+migrated API key; notification taps ignored on cold launch; coach plan edits leaving overlapping phases;
+stale proposed workouts in the review card; a single offered choice showing raw markers; time zone handling
+for ISO dates. Info.plist now declares ITSAppUsesNonExemptEncryption = NO.
+
+## TestFlight: what VJ may need to do
+I cannot sign in to App Store Connect from this Mac (no API key; browser not signed in). If the internal
+group does not auto-distribute: App Store Connect → Apps → Alcatraz Swim Plan → TestFlight → Internal
+Testing → your group (or a new one with only you) → Builds → + → 3.2 (202611300030). "Build Removed" on the
+old entry is most likely the 90-day expiry of the earlier 3.1 build (not confirmed).
 
 ## Not verified (needs VJ's phone)
 - Apple Health: auto import, effort score, pool/open water flag, water temperature, routes, strength workouts.
