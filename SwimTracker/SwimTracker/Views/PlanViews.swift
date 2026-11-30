@@ -1,0 +1,401 @@
+import SwiftUI
+import SwiftData
+
+// MARK: - Week strip
+
+/// Seven days of the current week: swims done, today, upcoming, missed, plus strength days.
+struct WeekStrip: View {
+    let workouts: [Workout]
+    let sessions: [SwimSession]
+    let profile: AthleteProfile
+    var today: Date = .now
+
+    enum DayState { case done, today, upcoming, missed, rest }
+
+    struct Day: Identifiable {
+        let id: Date
+        let state: DayState
+        let isStrength: Bool
+        let isToday: Bool
+        let label: String
+    }
+
+    static func days(workouts: [Workout], sessions: [SwimSession], profile: AthleteProfile, today: Date) -> [Day] {
+        let cal = Calendar.current
+        let start = SeasonCalendar.weekStart(for: today)
+        let todayStart = cal.startOfDay(for: today)
+        return (0..<7).compactMap { i -> Day? in
+            guard let day = cal.date(byAdding: .day, value: i, to: start) else { return nil }
+            let weekday = cal.component(.weekday, from: day)
+            let swam = sessions.contains { cal.isDate($0.date, inSameDayAs: day) }
+            let planned = workouts.first { cal.isDate($0.scheduledDate, inSameDayAs: day) }
+            let state: DayState
+            if swam || planned?.isCompleted == true { state = .done }
+            else if planned != nil && day < todayStart { state = .missed }
+            else if planned != nil && cal.isDate(day, inSameDayAs: today) { state = .today }
+            else if planned != nil { state = .upcoming }
+            else { state = .rest }
+            return Day(id: day, state: state, isStrength: profile.strengthDays.contains(weekday),
+                       isToday: cal.isDate(day, inSameDayAs: today),
+                       label: String(AthleteProfile.weekdayName(weekday, short: true).prefix(1)))
+        }
+    }
+
+    var body: some View {
+        let days = Self.days(workouts: workouts, sessions: sessions, profile: profile, today: today)
+        HStack(spacing: 4) {
+            ForEach(days) { d in
+                VStack(spacing: 4) {
+                    Text(d.label)
+                        .font(.caption2.weight(d.isToday ? .bold : .regular))
+                        .foregroundStyle(d.isToday ? Color.accentColor : .secondary)
+                    ZStack {
+                        Circle()
+                            .fill(fill(d.state))
+                            .overlay(Circle().stroke(d.isToday ? Color.accentColor : .clear, lineWidth: 2))
+                        Image(systemName: icon(d.state))
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(iconColor(d.state))
+                    }
+                    .frame(width: 32, height: 32)
+                    Image(systemName: "dumbbell.fill")
+                        .font(.caption2)
+                        .foregroundStyle(.orange)
+                        .opacity(d.isStrength ? 1 : 0)
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(accessibility(d))
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+
+    private func fill(_ s: DayState) -> Color {
+        switch s {
+        case .done: return .green
+        case .today: return Color.accentColor.opacity(0.18)
+        case .upcoming: return Color(.tertiarySystemFill)
+        case .missed: return Color.orange.opacity(0.18)
+        case .rest: return .clear
+        }
+    }
+
+    private func icon(_ s: DayState) -> String {
+        switch s {
+        case .done: return "checkmark"
+        case .today, .upcoming: return "figure.pool.swim"
+        case .missed: return "xmark"
+        case .rest: return "minus"
+        }
+    }
+
+    private func iconColor(_ s: DayState) -> Color {
+        switch s {
+        case .done: return .white
+        case .today: return Color.accentColor
+        case .upcoming: return .secondary
+        case .missed: return .orange
+        case .rest: return Color.secondary.opacity(0.4)
+        }
+    }
+
+    private func accessibility(_ d: Day) -> String {
+        let day = d.id.formatted(.dateTime.weekday(.wide))
+        let state: String
+        switch d.state {
+        case .done: state = "swim done"
+        case .today: state = "swim planned today"
+        case .upcoming: state = "swim planned"
+        case .missed: state = "planned swim missed"
+        case .rest: state = "no swim"
+        }
+        return "\(day): \(state)\(d.isStrength ? ", strength day" : "")"
+    }
+}
+
+// MARK: - Workout row
+
+struct WorkoutRow: View {
+    let workout: Workout
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(spacing: 2) {
+                Text(workout.scheduledDate.formatted(.dateTime.weekday(.abbreviated)))
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Calendar.current.isDateInToday(workout.scheduledDate) ? Color.accentColor : .secondary)
+                Text(workout.scheduledDate.formatted(.dateTime.day()))
+                    .font(.title3.weight(.bold).monospacedDigit())
+            }
+            .frame(minWidth: 40)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(workout.title)
+                        .font(.headline)
+                    if workout.isCompleted {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                            .accessibilityLabel("Done")
+                    }
+                }
+                Text(WorkoutPurpose.oneLine(for: workout))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                HStack(spacing: 10) {
+                    Label("\(workout.actualTotalDistance.formatted()) yd", systemImage: "arrow.left.and.right")
+                    Label("~\(WorkoutPurpose.estimatedMinutes(workout)) min", systemImage: "clock")
+                    if workout.shortVersion != nil {
+                        Label("25-min option", systemImage: "bolt")
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .labelStyle(.titleAndIcon)
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+enum WorkoutPurpose {
+    static func oneLine(for w: Workout) -> String {
+        let f = w.focus.lowercased()
+        if f.contains("long") { return "Build endurance: swim the main set without stopping, at an easy pace." }
+        if f.contains("technique") { return "Make swimming easier: drills and short repeats with one skill to focus on." }
+        if f.contains("interval") || f.contains("steady") { return "Build steady pace: even repeats with short rests." }
+        if f.contains("open") { return "Open water practice: sighting, pacing and cold water, with a group." }
+        return w.focus
+    }
+
+    /// About 2:20 per 100 yd swimming plus rest between repeats.
+    static func estimatedMinutes(_ w: Workout) -> Int {
+        let swim = Double(w.actualTotalDistance) / 100 * 2.33
+        let rest = w.sets.reduce(0.0) { $0 + Double(max($1.reps - 1, 0) * $1.rest) } / 60
+        return max(Int((swim + rest).rounded()), 5)
+    }
+}
+
+// MARK: - Workout detail (readable at the pool)
+
+struct WorkoutDetailView: View {
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
+    let workout: Workout
+    @State private var showLog = false
+    @State private var showQuickDone = false
+    @State private var quickMinutes = 30
+    @State private var saveError: String?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(workout.scheduledDate.formatted(.dateTime.weekday(.wide).month().day()))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    Text(workout.title)
+                        .font(.largeTitle.weight(.bold))
+                    Text(WorkoutPurpose.oneLine(for: workout))
+                        .font(.title3)
+                    HStack(spacing: 16) {
+                        Label("\(workout.actualTotalDistance.formatted()) yd", systemImage: "arrow.left.and.right")
+                        Label("~\(WorkoutPurpose.estimatedMinutes(workout)) min", systemImage: "clock")
+                        Label(workout.effortLevel, systemImage: "flame")
+                    }
+                    .font(.headline)
+                    .foregroundStyle(Color.accentColor)
+                    Text(workout.isBuiltIn ? "From your built-in plan" : "From your coach")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                VStack(spacing: 0) {
+                    ForEach(Array(workout.sets.enumerated()), id: \.offset) { i, set in
+                        SetBlock(index: i + 1, set: set)
+                        if i < workout.sets.count - 1 { Divider() }
+                    }
+                }
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+                if let short = workout.shortVersion {
+                    infoCard(title: "Short on time? (~25 min)", systemImage: "bolt.fill", text: short, tint: .orange)
+                }
+                if let notes = workout.notesWithoutShortVersion {
+                    infoCard(title: "Coach notes", systemImage: "text.bubble", text: notes, tint: .accentColor)
+                }
+
+                if !workout.isCompleted {
+                    VStack(spacing: 12) {
+                        Button {
+                            showLog = true
+                        } label: {
+                            Label("Log This Swim", systemImage: "square.and.pencil")
+                                .font(.headline)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        Button {
+                            quickMinutes = WorkoutPurpose.estimatedMinutes(workout)
+                            showQuickDone = true
+                        } label: {
+                            Label("Mark Done as Planned", systemImage: "checkmark.circle")
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                    Text("Swimming with an Apple Watch? Just swim: the app imports it and ticks this off.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Label("Done", systemImage: "checkmark.seal.fill")
+                        .font(.headline)
+                        .foregroundStyle(.green)
+                }
+            }
+            .padding()
+        }
+        .background(Color(.systemGroupedBackground))
+        .navigationTitle(workout.focus)
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $showLog) {
+            LogSwimView(plannedWorkout: workout)
+        }
+        .alert("Mark as done?", isPresented: $showQuickDone) {
+            Button("Mark Done") { markDone() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Logs \(workout.actualTotalDistance.formatted()) yd in about \(quickMinutes) minutes for today. Use Log This Swim to enter exact numbers.")
+        }
+        .alert("Couldn't Save", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(saveError ?? "")
+        }
+    }
+
+    private func infoCard(title: String, systemImage: String, text: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(title, systemImage: systemImage)
+                .font(.headline)
+                .foregroundStyle(tint)
+            Text(text)
+                .font(.body)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding()
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func markDone() {
+        let now = Date.now
+        workout.isCompleted = true
+        workout.completedDate = now
+        let session = SwimSession(date: now, distance: Double(workout.actualTotalDistance), duration: Double(quickMinutes),
+                                  notes: "\(workout.title) (marked done)", difficulty: 5, workoutId: workout.id.uuidString)
+        modelContext.insert(session)
+        do {
+            try modelContext.save()
+            Haptics.success()
+        } catch {
+            saveError = error.localizedDescription
+        }
+    }
+}
+
+/// One set, large and readable at the pool.
+struct SetBlock: View {
+    let index: Int
+    let set: WorkoutSet
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            Text(set.type.uppercased())
+                .font(.caption.weight(.bold))
+                .foregroundStyle(.secondary)
+                .frame(width: 64, alignment: .leading)
+                .padding(.top, 6)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(set.reps > 1 ? "\(set.reps) × \(set.distance) yd" : "\(set.distance) yd")
+                    .font(.title2.weight(.bold).monospacedDigit())
+                if set.rest > 0 && set.reps > 1 {
+                    Text("\(set.rest) s rest between")
+                        .font(.headline)
+                        .foregroundStyle(Color.accentColor)
+                }
+                if !set.instructions.isEmpty {
+                    Text(set.instructions)
+                        .font(.body)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding()
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - Next swim card (Dashboard)
+
+struct NextSwimCard: View {
+    let workout: Workout?
+    var onMakePlan: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("Next Swim", systemImage: "figure.pool.swim")
+                .font(.headline)
+            if let w = workout {
+                NavigationLink {
+                    WorkoutDetailView(workout: w)
+                } label: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(dayLabel(w.scheduledDate))
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(Color.accentColor)
+                            Spacer()
+                            Text("\(w.actualTotalDistance.formatted()) yd · ~\(WorkoutPurpose.estimatedMinutes(w)) min")
+                                .font(.subheadline.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                        Text(w.title)
+                            .font(.title3.weight(.semibold))
+                        Text(WorkoutPurpose.oneLine(for: w))
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        if let main = w.sets.first(where: { $0.type == "Main" }) {
+                            Text("Main set: " + (main.reps > 1 ? "\(main.reps) × \(main.distance) yd, \(main.rest) s rest" : "\(main.distance) yd continuous"))
+                                .font(.subheadline.weight(.medium))
+                        }
+                        HStack {
+                            Text("Open workout")
+                                .font(.subheadline.weight(.semibold))
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .foregroundStyle(Color.accentColor)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            } else {
+                Text("Nothing planned yet.")
+                    .foregroundStyle(.secondary)
+                Button("Plan My Week", action: onMakePlan)
+                    .buttonStyle(.borderedProminent)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding()
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func dayLabel(_ d: Date) -> String {
+        if Calendar.current.isDateInToday(d) { return "Today" }
+        if Calendar.current.isDateInTomorrow(d) { return "Tomorrow" }
+        return d.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
+    }
+}

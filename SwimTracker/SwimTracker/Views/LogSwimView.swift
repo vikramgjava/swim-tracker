@@ -4,6 +4,8 @@ import SwiftData
 struct LogSwimView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
+    /// When logging a planned workout: prefilled and linked.
+    var plannedWorkout: Workout? = nil
 
     @State private var date = Date.now
     @State private var distance: Int = 500
@@ -57,7 +59,13 @@ struct LogSwimView: View {
                         .lineLimit(3...6)
                 }
             }
-            .navigationTitle("Log Swim")
+            .onAppear {
+                if let w = plannedWorkout, distance == 500 {
+                    distance = w.actualTotalDistance
+                    duration = WorkoutPurpose.estimatedMinutes(w)
+                }
+            }
+            .navigationTitle(plannedWorkout?.title ?? "Log Swim")
             .navigationBarTitleDisplayMode(.inline)
             .scrollDismissesKeyboard(.interactively)
             .toolbar {
@@ -90,7 +98,7 @@ struct LogSwimView: View {
             duration: Double(duration),
             notes: notes,
             difficulty: difficulty,
-            workoutId: AutoImportService.matchPlannedWorkout(for: date, in: modelContext)?.id.uuidString,
+            workoutId: (plannedWorkout ?? AutoImportService.matchPlannedWorkout(for: date, in: modelContext))?.id.uuidString,
             detailedData: detail
         )
         session.stopReason = StopReason.encode(reasons)

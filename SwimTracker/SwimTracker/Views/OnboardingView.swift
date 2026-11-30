@@ -192,6 +192,7 @@ struct OnboardingView: View {
         }
         store.profile.trainingStartDate = SeasonCalendar.weekStart(for: .now)
         SeasonPlanStore.regenerate(modelContext, profile: store.profile)
+        PlanActions.ensureWeekPlanned(in: modelContext)
         Haptics.success()
         didOnboard = true
     }

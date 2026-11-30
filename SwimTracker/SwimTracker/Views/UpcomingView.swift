@@ -3,27 +3,80 @@ import SwiftData
 
 struct UpcomingView: View {
     @Environment(\.modelContext) private var modelContext
-    @Query(
-        filter: #Predicate<Workout> { !$0.isCompleted },
-        sort: \Workout.scheduledDate
-    ) private var openWorkouts: [Workout]
-    /// Not-yet-done workouts from today on. Missed past workouts stay stored for planned-vs-done stats.
-    private var upcomingWorkouts: [Workout] {
-        let today = Calendar.current.startOfDay(for: .now)
-        return openWorkouts.filter { $0.scheduledDate >= today }
-    }
-
+    @Query(sort: \Workout.scheduledDate) private var allWorkouts: [Workout]
+    @Query(sort: \SwimSession.date, order: .reverse) private var sessions: [SwimSession]
     @Query(sort: \SeasonPhase.order) private var phases: [SeasonPhase]
 
-    @State private var selectedWorkout: Workout? = nil
-    @State private var completionDate: Date = .now
-    @State private var completionDuration: Double = 30
     @State private var showSettings = false
     @State private var saveError: String?
+    @State private var confirmRebuild = false
+
+    private var profile: AthleteProfile { ProfileStore.shared.profile }
+
+    private var weekStart: Date { SeasonCalendar.weekStart(for: .now) }
+    private var weekEnd: Date { Calendar.current.date(byAdding: .day, value: 7, to: weekStart) ?? weekStart }
+
+    private var thisWeek: [Workout] {
+        allWorkouts.filter { $0.scheduledDate >= weekStart && $0.scheduledDate < weekEnd }
+    }
+
+    private var later: [Workout] {
+        allWorkouts.filter { $0.scheduledDate >= weekEnd && !$0.isCompleted }
+    }
 
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    WeekStrip(workouts: thisWeek, sessions: Array(sessions.prefix(30)), profile: profile)
+                        .padding(.vertical, 6)
+                    if thisWeek.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("No swims planned this week yet.")
+                                .font(.headline)
+                            Button("Make This Week's Plan") { makePlan() }
+                                .buttonStyle(.borderedProminent)
+                        }
+                        .padding(.vertical, 4)
+                    } else {
+                        ForEach(thisWeek) { workout in
+                            NavigationLink {
+                                WorkoutDetailView(workout: workout)
+                            } label: {
+                                WorkoutRow(workout: workout)
+                            }
+                        }
+                    }
+                } header: {
+                    Text("This Week")
+                } footer: {
+                    Text(thisWeek.contains(where: \.isBuiltIn)
+                         ? "Built-in plan for your \(currentPhaseName) phase. Ask the coach to tailor it; its plan replaces these."
+                         : "Tap a swim for the sets, the skill focus and a 25-minute version.")
+                }
+
+                if !later.isEmpty {
+                    Section("Coming Up") {
+                        ForEach(later) { workout in
+                            NavigationLink {
+                                WorkoutDetailView(workout: workout)
+                            } label: {
+                                WorkoutRow(workout: workout)
+                            }
+                        }
+                    }
+                }
+
+                Section {
+                    Button {
+                        confirmRebuild = true
+                    } label: {
+                        Label("Rebuild Built-in Plan", systemImage: "arrow.clockwise")
+                    }
+                } footer: {
+                    Text("Recalculates the next 7 days from your phase, swim days and recent swims. Coach-made workouts are kept.")
+                }
+
                 Section {
                     NavigationLink {
                         SeasonPlanView()
@@ -33,38 +86,12 @@ struct UpcomingView: View {
                 } header: {
                     Text("Season Plan")
                 }
-
-                Section {
-                    if upcomingWorkouts.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("No workouts scheduled")
-                                .font(.headline)
-                            Text("Ask the coach in the Coach tab to plan your week.")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-                        .padding(.vertical, 4)
-                    } else {
-                        ForEach(upcomingWorkouts) { workout in
-                            Button {
-                                openWorkout(workout)
-                            } label: {
-                                WorkoutCard(workout: workout) {
-                                    openWorkout(workout)
-                                }
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                } header: {
-                    Text("Next Workouts")
-                }
             }
             .listStyle(.insetGrouped)
-            .navigationTitle("Upcoming")
+            .navigationTitle("Plan")
             .toolbar {
                 #if DEBUG
-                if upcomingWorkouts.isEmpty {
+                if allWorkouts.isEmpty {
                     ToolbarItem(placement: .topBarLeading) {
                         Button {
                             WorkoutSeeder.seedTestWorkouts(modelContext: modelContext)
@@ -83,57 +110,51 @@ struct UpcomingView: View {
                 }
             }
             .sheet(isPresented: $showSettings) { SettingsView() }
+            .confirmationDialog("Rebuild the built-in plan for the next 7 days?", isPresented: $confirmRebuild, titleVisibility: .visible) {
+                Button("Rebuild") { makePlan() }
+            }
             .alert("Couldn't Save", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(saveError ?? "")
             }
-            .sheet(item: $selectedWorkout) { workout in
-                WorkoutDetailSheet(
-                    workout: workout,
-                    completionDate: $completionDate,
-                    completionDuration: $completionDuration,
-                    onCancel: { selectedWorkout = nil },
-                    onComplete: {
-                        markCompleted(workout, date: completionDate, duration: completionDuration)
-                        selectedWorkout = nil
-                    }
-                )
-            }
         }
     }
 
-    private func openWorkout(_ workout: Workout) {
-        completionDate = .now
-        completionDuration = Double(workout.actualTotalDistance) / 50.0
-        selectedWorkout = workout
+    private var currentPhaseName: String {
+        SeasonPlanner.currentPhase(in: phases.map(\.snapshot))?.name ?? "current"
     }
 
-    private func markCompleted(_ workout: Workout, date: Date, duration: Double) {
-        workout.isCompleted = true
-        workout.completedDate = date
-
-        let difficulty = parseDifficulty(from: workout.effortLevel)
-        let session = SwimSession(
-            date: date,
-            distance: Double(workout.actualTotalDistance),
-            duration: duration,
-            notes: "\(workout.title) — \(workout.focus)",
-            difficulty: difficulty,
-            workoutId: workout.id.uuidString
-        )
-        modelContext.insert(session)
+    private func makePlan() {
         do {
-            try modelContext.save()
+            try PlanActions.generateWeek(in: modelContext, sessions: Array(sessions), workouts: allWorkouts, phases: phases)
             Haptics.success()
         } catch {
             saveError = error.localizedDescription
         }
     }
+}
 
-    private func parseDifficulty(from effortLevel: String) -> Int {
-        let digits = effortLevel.compactMap { $0.wholeNumberValue }
-        return digits.max() ?? 5
+/// Shared entry point for building the built-in week (Plan tab, Dashboard, app launch).
+enum PlanActions {
+    @MainActor
+    static func generateWeek(in context: ModelContext, sessions: [SwimSession], workouts: [Workout], phases: [SeasonPhase]) throws {
+        let profile = ProfileStore.shared.profile
+        let specs = phases.map(\.snapshot)
+        let snapshot = ProgressSnapshot.make(sessions: sessions.map(SessionPoint.init), workouts: workouts.map(WorkoutPoint.init),
+                                             profile: profile, phases: specs)
+        try WeekPlanner.generate(in: context, profile: profile, phases: specs, metrics: snapshot.metrics,
+                                 currentLevel: snapshot.projection.currentLevel ?? snapshot.metrics.currentLongestContinuous)
+    }
+
+    /// Fills the coming week automatically when nothing at all is planned.
+    @MainActor
+    static func ensureWeekPlanned(in context: ModelContext) {
+        guard WeekPlanner.needsPlan(in: context) else { return }
+        let sessions = (try? context.fetch(FetchDescriptor<SwimSession>())) ?? []
+        let workouts = (try? context.fetch(FetchDescriptor<Workout>())) ?? []
+        let phases = SeasonPlanStore.fetch(context)
+        try? generateWeek(in: context, sessions: sessions, workouts: workouts, phases: phases)
     }
 }
 

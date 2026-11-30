@@ -23,7 +23,7 @@ struct ContentView: View {
                 .tag(AppTab.statistics)
 
             UpcomingView()
-                .tabItem { Label("Upcoming", systemImage: "calendar") }
+                .tabItem { Label("Plan", systemImage: "calendar") }
                 .tag(AppTab.upcoming)
 
             ChatView()
@@ -72,6 +72,7 @@ struct ContentView: View {
 
     private func refreshInBackground() async {
         await importer.run(modelContext: modelContext)
+        if didOnboard { PlanActions.ensureWeekPlanned(in: modelContext) }
         await rescheduleNotifications()
     }
 
