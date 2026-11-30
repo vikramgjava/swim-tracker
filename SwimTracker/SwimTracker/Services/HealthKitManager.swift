@@ -403,4 +403,44 @@ class HealthKitManager {
         }
         return coordinates
     }
+
+    // MARK: - Strength
+
+    /// Strength workouts (traditional and functional strength training) recorded in Apple Health.
+    func fetchStrengthWorkouts(from start: Date, to end: Date = .now) async -> [StrengthSession] {
+        guard isAvailable else { return [] }
+        let date = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
+        let types = NSCompoundPredicate(orPredicateWithSubpredicates: [
+            HKQuery.predicateForWorkouts(with: .traditionalStrengthTraining),
+            HKQuery.predicateForWorkouts(with: .functionalStrengthTraining)
+        ])
+        let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [date, types])
+        let workouts: [HKWorkout] = await withCheckedContinuation { continuation in
+            let query = HKSampleQuery(sampleType: HKWorkoutType.workoutType(), predicate: predicate, limit: HKObjectQueryNoLimit,
+                                      sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: true)]) { _, samples, _ in
+                continuation.resume(returning: samples as? [HKWorkout] ?? [])
+            }
+            healthStore.execute(query)
+        }
+        return workouts.map { StrengthSession(date: $0.startDate, minutes: $0.duration / 60) }
+    }
+}
+
+struct StrengthSession: Equatable {
+    var date: Date
+    var minutes: Double
+}
+
+/// Recent strength sessions from Apple Health, refreshed with the swim import.
+@MainActor
+@Observable
+final class StrengthStore {
+    static let shared = StrengthStore()
+    var sessions: [StrengthSession] = []
+
+    func refresh(using manager: HealthKitManager) async {
+        let from = Calendar.current.date(byAdding: .day, value: -182, to: .now) ?? .now
+        sessions = await manager.fetchStrengthWorkouts(from: from)
+    }
+
 }

@@ -34,6 +34,7 @@ final class AutoImportService {
         defer { isImporting = false }
 
         await healthKit.requestAuthorization()
+        await StrengthStore.shared.refresh(using: healthKit)
         let from = Calendar.current.date(byAdding: .day, value: -Self.lookbackDays, to: .now) ?? .now
         await healthKit.fetchSwimWorkouts(from: from, to: .now)
         if let error = healthKit.errorMessage {

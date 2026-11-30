@@ -598,7 +598,9 @@ final class AnthropicService {
     // MARK: - Accept / decline
 
     func acceptWorkouts(modelContext: ModelContext) throws {
-        let fetchDescriptor = FetchDescriptor<Workout>(predicate: #Predicate { !$0.isCompleted })
+        // Replace only future, not-yet-done workouts; missed past ones stay for planned-vs-done history.
+        let today = Calendar.current.startOfDay(for: .now)
+        let fetchDescriptor = FetchDescriptor<Workout>(predicate: #Predicate { !$0.isCompleted && $0.scheduledDate >= today })
         for workout in try modelContext.fetch(fetchDescriptor) {
             modelContext.delete(workout)
         }

@@ -18,6 +18,8 @@ struct AthleteProfile: Codable, Equatable {
     var eventName: String
     var eventDate: Date
     var eventDistanceMiles: Double
+    /// Event cut-off pace in minutes per mile. Default 40 — to be confirmed against the event rules.
+    var qualifyingMinutesPerMile: Double
 
     // Pool goal
     var goalDistance: Double        // yards continuous
@@ -62,11 +64,12 @@ struct AthleteProfile: Codable, Equatable {
             cal.date(from: DateComponents(year: y, month: m, day: d)) ?? .now
         }
         return AthleteProfile(
-            eventName: "Alcatraz crossing",
-            eventDate: date(2027, 9, 12),
+            eventName: "Alcatraz Sharkfest",
+            eventDate: date(2027, 9, 25),
             eventDistanceMiles: 1.5,
+            qualifyingMinutesPerMile: 40,
             goalDistance: 3200,
-            goalDate: date(2027, 8, 15),
+            goalDate: date(2027, 8, 28),
             trainingStartDate: SeasonCalendar.weekStart(for: .now),
             poolLength: 25,
             poolUnit: .yards,
@@ -91,7 +94,7 @@ struct AthleteProfile: Codable, Equatable {
         )
     }
 
-    init(eventName: String, eventDate: Date, eventDistanceMiles: Double, goalDistance: Double, goalDate: Date,
+    init(eventName: String, eventDate: Date, eventDistanceMiles: Double, qualifyingMinutesPerMile: Double, goalDistance: Double, goalDate: Date,
          trainingStartDate: Date, poolLength: Int, poolUnit: PoolUnit, poolLengthChangedAt: Date?,
          swimDaysPerWeek: Int, preferredSwimDays: [Int], strengthDays: [Int], heavyLegDays: [Int],
          minimumWeekSwims: Int, minimumSwimMinutes: Int, currentLongestOverride: Double?,
@@ -100,6 +103,7 @@ struct AthleteProfile: Codable, Equatable {
         self.eventName = eventName
         self.eventDate = eventDate
         self.eventDistanceMiles = eventDistanceMiles
+        self.qualifyingMinutesPerMile = qualifyingMinutesPerMile
         self.goalDistance = goalDistance
         self.goalDate = goalDate
         self.trainingStartDate = trainingStartDate
@@ -121,7 +125,7 @@ struct AthleteProfile: Codable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case eventName, eventDate, eventDistanceMiles, goalDistance, goalDate, trainingStartDate
+        case eventName, eventDate, eventDistanceMiles, qualifyingMinutesPerMile, goalDistance, goalDate, trainingStartDate
         case poolLength, poolUnit, poolLengthChangedAt, swimDaysPerWeek, preferredSwimDays
         case strengthDays, heavyLegDays, minimumWeekSwims, minimumSwimMinutes, currentLongestOverride
         case athleteNotes, aiModel, workoutRemindersEnabled, workoutReminderHour, weeklyCheckInEnabled
@@ -134,6 +138,7 @@ struct AthleteProfile: Codable, Equatable {
         eventName = try c.decodeIfPresent(String.self, forKey: .eventName) ?? d.eventName
         eventDate = try c.decodeIfPresent(Date.self, forKey: .eventDate) ?? d.eventDate
         eventDistanceMiles = try c.decodeIfPresent(Double.self, forKey: .eventDistanceMiles) ?? d.eventDistanceMiles
+        qualifyingMinutesPerMile = try c.decodeIfPresent(Double.self, forKey: .qualifyingMinutesPerMile) ?? d.qualifyingMinutesPerMile
         goalDistance = try c.decodeIfPresent(Double.self, forKey: .goalDistance) ?? d.goalDistance
         goalDate = try c.decodeIfPresent(Date.self, forKey: .goalDate) ?? d.goalDate
         trainingStartDate = try c.decodeIfPresent(Date.self, forKey: .trainingStartDate) ?? d.trainingStartDate

@@ -6,7 +6,12 @@ struct WorkoutsSheetView: View {
     @Query(
         filter: #Predicate<Workout> { !$0.isCompleted },
         sort: \Workout.scheduledDate
-    ) private var upcomingWorkouts: [Workout]
+    ) private var openWorkouts: [Workout]
+    /// Not-yet-done workouts from today on. Missed past workouts stay stored for planned-vs-done stats.
+    private var upcomingWorkouts: [Workout] {
+        let today = Calendar.current.startOfDay(for: .now)
+        return openWorkouts.filter { $0.scheduledDate >= today }
+    }
 
     var onRegenerate: () -> Void
     var onGenerate: () -> Void

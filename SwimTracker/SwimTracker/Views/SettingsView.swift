@@ -61,10 +61,13 @@ struct SettingsView: View {
             Stepper(value: $store.profile.eventDistanceMiles, in: 0.25...10, step: 0.25) {
                 LabeledContent("Distance", value: "\(store.profile.eventDistanceMiles.formatted()) mi")
             }
+            Stepper(value: $store.profile.qualifyingMinutesPerMile, in: 20...90, step: 1) {
+                LabeledContent("Cut-off pace", value: "\(Int(store.profile.qualifyingMinutesPerMile)) min/mile")
+            }
         } header: {
             Text("Event")
         } footer: {
-            Text("Changing the event date rebuilds the season plan around it.")
+            Text("Check the date and cut-off pace against the event's official rules; the defaults are placeholders. Changing the event date rebuilds the season plan.")
         }
     }
 

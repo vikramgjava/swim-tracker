@@ -13,6 +13,7 @@ struct SessionPoint {
 struct WorkoutPoint {
     var date: Date
     var isCompleted: Bool
+    var distance: Int = 0
 }
 
 struct WeekRecord: Equatable {
@@ -25,6 +26,8 @@ struct WeekRecord: Equatable {
     var plannedWorkouts: Int
     var completedWorkouts: Int
     var kept: Bool
+    var plannedYards: Int = 0
+    var minutes: Double = 0
 }
 
 /// What to do after missed weeks.
@@ -58,6 +61,8 @@ struct TrainingMetrics {
     var consecutiveMissedWeeks: Int
     var advice: ReturnAdvice
     var suggestedLongSwim: Double?
+    /// Every week of the season so far, including the current one.
+    var seasonWeeks: [WeekRecord] = []
     var openWaterSwims: Int = 0
     var lastOpenWaterSwim: Date?
 
@@ -94,7 +99,9 @@ struct TrainingMetrics {
                 longestContinuous: swims.map(\.longestContinuous).max() ?? 0,
                 plannedWorkouts: planned.count,
                 completedWorkouts: planned.filter(\.isCompleted).count,
-                kept: weekIsKept(swims: swims, profile: profile)
+                kept: weekIsKept(swims: swims, profile: profile),
+                plannedYards: planned.reduce(0) { $0 + $1.distance },
+                minutes: swims.reduce(0) { $0 + $1.durationMinutes }
             )
         }
 
@@ -146,6 +153,7 @@ struct TrainingMetrics {
             consecutiveMissedWeeks: missed,
             advice: advice,
             suggestedLongSwim: suggested,
+            seasonWeeks: completeRecords + (current.map { [$0] } ?? []),
             openWaterSwims: seasonSessions.filter(\.isOpenWater).count,
             lastOpenWaterSwim: seasonSessions.filter(\.isOpenWater).map(\.date).max()
         )
@@ -163,7 +171,7 @@ extension SessionPoint {
 
 extension WorkoutPoint {
     init(_ w: Workout) {
-        self.init(date: w.scheduledDate, isCompleted: w.isCompleted)
+        self.init(date: w.scheduledDate, isCompleted: w.isCompleted, distance: w.actualTotalDistance)
     }
 }
 

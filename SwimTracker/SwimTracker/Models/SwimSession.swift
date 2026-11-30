@@ -49,6 +49,11 @@ struct WorkoutDetailedData: Codable {
     }
 }
 
+final class DecodeCache {
+    var analysis: (json: String, value: WorkoutAnalysis)?
+    var detail: (json: String, value: WorkoutDetailedData)?
+}
+
 @Model
 final class SwimSession {
     var date: Date
@@ -76,14 +81,23 @@ final class SwimSession {
         return (distance: set.totalDistance, duration: set.totalDuration)
     }
 
+    // Decoded JSON is cached; decoding on every access made long lists and charts slow.
+    // A reference-type box so filling the cache never mutates the model (no extra view updates).
+    @Transient private var decodeCache = DecodeCache()
+
     var analysis: WorkoutAnalysis? {
         get {
-            guard let json = analysisJSON, let data = json.data(using: .utf8) else { return nil }
-            return try? JSONDecoder().decode(WorkoutAnalysis.self, from: data)
+            guard let json = analysisJSON else { return nil }
+            if let cache = decodeCache.analysis, cache.json == json { return cache.value }
+            guard let data = json.data(using: .utf8),
+                  let value = try? JSONDecoder().decode(WorkoutAnalysis.self, from: data) else { return nil }
+            decodeCache.analysis = (json, value)
+            return value
         }
         set {
             guard let value = newValue, let data = try? JSONEncoder().encode(value) else {
                 analysisJSON = nil
+                decodeCache.analysis = nil
                 return
             }
             analysisJSON = String(data: data, encoding: .utf8)
@@ -92,12 +106,17 @@ final class SwimSession {
 
     var detailedData: WorkoutDetailedData? {
         get {
-            guard let json = detailedDataJSON, let data = json.data(using: .utf8) else { return nil }
-            return try? JSONDecoder().decode(WorkoutDetailedData.self, from: data)
+            guard let json = detailedDataJSON else { return nil }
+            if let cache = decodeCache.detail, cache.json == json { return cache.value }
+            guard let data = json.data(using: .utf8),
+                  let value = try? JSONDecoder().decode(WorkoutDetailedData.self, from: data) else { return nil }
+            decodeCache.detail = (json, value)
+            return value
         }
         set {
             guard let value = newValue, let data = try? JSONEncoder().encode(value) else {
                 detailedDataJSON = nil
+                decodeCache.detail = nil
                 return
             }
             detailedDataJSON = String(data: data, encoding: .utf8)

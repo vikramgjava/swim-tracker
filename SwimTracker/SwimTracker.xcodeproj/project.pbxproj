@@ -61,6 +61,8 @@
 		B1A4F31433954C85E75842AC /* AppLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0A4F31433954C85E75842AC /* AppLog.swift */; };
 		B144C01D023F99B06184C58B /* DemoData.swift in Sources */ = {isa = PBXBuildFile; fileRef = B044C01D023F99B06184C58B /* DemoData.swift */; };
 		B12DF77B4F5A5A8406D86CD8 /* SwimRouteMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = B02DF77B4F5A5A8406D86CD8 /* SwimRouteMap.swift */; };
+		B1CDE3BFB4D58B1EBACB89F1 /* ProgressCharts.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0CDE3BFB4D58B1EBACB89F1 /* ProgressCharts.swift */; };
+		C09BA3323EDB5A515510D1D3 /* ChartRenderingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A8D9B023DF22A40EDCE652 /* ChartRenderingTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -131,6 +133,8 @@
 		B0A4F31433954C85E75842AC /* AppLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLog.swift; sourceTree = "<group>"; };
 		B044C01D023F99B06184C58B /* DemoData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoData.swift; sourceTree = "<group>"; };
 		B02DF77B4F5A5A8406D86CD8 /* SwimRouteMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwimRouteMap.swift; sourceTree = "<group>"; };
+		B0CDE3BFB4D58B1EBACB89F1 /* ProgressCharts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressCharts.swift; sourceTree = "<group>"; };
+		C0A8D9B023DF22A40EDCE652 /* ChartRenderingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartRenderingTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -194,6 +198,7 @@
 		A1B2C3D400000023 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				B0CDE3BFB4D58B1EBACB89F1 /* ProgressCharts.swift */,
 				B02DF77B4F5A5A8406D86CD8 /* SwimRouteMap.swift */,
 				B0241BE30EE5FF9C08F90F01 /* ConsistencyCard.swift */,
 				B0EAC08B8758411E1704846B /* PostSwimCheckInView.swift */,
@@ -270,6 +275,7 @@
 		C0DB0F6F37EBEB6EA0948912 /* SwimTrackerTests */ = {
 			isa = PBXGroup;
 			children = (
+				C0A8D9B023DF22A40EDCE652 /* ChartRenderingTests.swift */,
 				C0F9BC00BE050F63C86DE5EB /* KeychainMigrationTests.swift */,
 				C0AC8557BD43A93317A73FE5 /* WorkoutParsingTests.swift */,
 				C0E659C0B65B87C470125785 /* TrainingMetricsTests.swift */,
@@ -378,6 +384,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B1CDE3BFB4D58B1EBACB89F1 /* ProgressCharts.swift in Sources */,
 				B12DF77B4F5A5A8406D86CD8 /* SwimRouteMap.swift in Sources */,
 				B144C01D023F99B06184C58B /* DemoData.swift in Sources */,
 				B1A4F31433954C85E75842AC /* AppLog.swift in Sources */,
@@ -433,6 +440,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C09BA3323EDB5A515510D1D3 /* ChartRenderingTests.swift in Sources */,
 				C0131463F2EB8E8B50A44C6D /* KeychainMigrationTests.swift in Sources */,
 				C02F8C171F2B06366CB1D306 /* WorkoutParsingTests.swift in Sources */,
 				C0920EF25746F34918860CB2 /* TrainingMetricsTests.swift in Sources */,

@@ -15,6 +15,9 @@ enum MonthlyTimeRange: String, CaseIterable {
 struct StatisticsView: View {
     @Query(sort: \SwimSession.date) private var allSessions: [SwimSession]
     @Query(sort: \EnduranceTarget.weekNumber) private var enduranceTargets: [EnduranceTarget]
+    @Query(sort: \Workout.scheduledDate) private var allWorkouts: [Workout]
+    @Query(sort: \SeasonPhase.order) private var phases: [SeasonPhase]
+    @State private var showTechnique = false
     @State private var selectedWeekIndex: Int = 7 // 0-7, default to current week (index 7)
     @State private var selectedMonthIndex: Int = 0 // 0 = latest month (reversed order)
     @AppStorage("monthlyProgressTimeRange") private var monthlyTimeRange: String = MonthlyTimeRange.thisYear.rawValue
@@ -44,14 +47,66 @@ struct StatisticsView: View {
                                     .foregroundStyle(.secondary)
                                     .padding(.top, 40)
                             } else {
+                                let profile = ProfileStore.shared.profile
+                                let swims = ChartSwim.build(from: allSessions)
+                                let metrics = TrainingMetrics.compute(swimSessions: allSessions, workouts: allWorkouts, profile: profile)
+                                let phaseSpecs = phases.map(\.snapshot)
+
+                                SectionCard(title: "Am I On Track?", icon: "flag.checkered") {
+                                    LongestSwimChart(swims: swims, phases: phaseSpecs, profile: profile)
+                                }
+                                SectionCard(title: "Consistency", icon: "calendar") {
+                                    ConsistencyCalendar(weeks: metrics.seasonWeeks, swims: swims, profile: profile)
+                                }
+                                SectionCard(title: "Weekly Yards: Planned vs Swum", icon: "chart.bar.fill") {
+                                    WeeklyYardsChart(weeks: metrics.seasonWeeks)
+                                }
+                                SectionCard(title: "Projected Mile Time", icon: "stopwatch") {
+                                    MileProjectionChart(swims: swims, profile: profile)
+                                }
+                                SectionCard(title: "Continuous Minutes", icon: "timer") {
+                                    LongSwimMinutesChart(swims: swims, since: Calendar.current.date(byAdding: .month, value: -6, to: .now) ?? .now)
+                                }
+                                SectionCard(title: "Swims and Strength", icon: "dumbbell.fill") {
+                                    SwimStrengthChart(weeks: metrics.seasonWeeks, strength: StrengthStore.shared.sessions)
+                                }
+                                SectionCard(title: "Pace at the Same Effort", icon: "heart.text.square") {
+                                    PaceAtHeartRateChart(swims: swims)
+                                }
+                                SectionCard(title: "What Made You Stop", icon: "hand.raised.fill") {
+                                    StopReasonsChart(swims: swims)
+                                }
+                                SectionCard(title: "Open Water", icon: "water.waves") {
+                                    OpenWaterChart(swims: swims)
+                                }
+
+                                Text("More History")
+                                    .font(.title3.weight(.semibold))
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.horizontal)
+                                    .padding(.top, 8)
+                                    .accessibilityAddTraits(.isHeader)
+                                EnduranceProgressionSection(sessions: allSessions, enduranceTargets: enduranceTargets)
                                 weeklyComparisonSection
                                 monthlyComparisonSection
-                                EnduranceProgressionSection(sessions: allSessions, enduranceTargets: enduranceTargets)
-                                if hasDetailedData { efficiencyMetricsSection }
                                 paceAnalysisSection
-                                if hasDetailedData { heartRateAnalysisSection }
                                 trainingVolumeSection
                                 quickStatsSection
+                                if hasDetailedData {
+                                    DisclosureGroup(isExpanded: $showTechnique) {
+                                        VStack(spacing: 24) {
+                                            efficiencyMetricsSection
+                                            heartRateAnalysisSection
+                                        }
+                                        .padding(.top, 12)
+                                    } label: {
+                                        Label("Technique details (SWOLF, heart rate)", systemImage: "waveform.path.ecg")
+                                            .font(.headline)
+                                    }
+                                    .padding()
+                                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                    .padding(.horizontal)
+                                }
 
                                 // View All Sessions button
                                 NavigationLink {

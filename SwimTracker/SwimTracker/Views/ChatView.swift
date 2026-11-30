@@ -8,7 +8,12 @@ struct ChatView: View {
     @Query(
         filter: #Predicate<Workout> { !$0.isCompleted },
         sort: \Workout.scheduledDate
-    ) private var upcomingWorkouts: [Workout]
+    ) private var openWorkouts: [Workout]
+    /// Not-yet-done workouts from today on. Missed past workouts stay stored for planned-vs-done stats.
+    private var upcomingWorkouts: [Workout] {
+        let today = Calendar.current.startOfDay(for: .now)
+        return openWorkouts.filter { $0.scheduledDate >= today }
+    }
     @Query(sort: \EnduranceTarget.weekNumber) private var enduranceTargets: [EnduranceTarget]
     @Query(sort: \Workout.scheduledDate) private var allWorkouts: [Workout]
     @Query(sort: \SeasonPhase.order) private var phases: [SeasonPhase]
@@ -574,7 +579,8 @@ struct ChatView: View {
             profile: profile,
             phases: phases.map(\.snapshot),
             notes: coachNotes.map { CoachNoteSnapshot(text: $0.text, category: $0.category, createdAt: $0.createdAt) },
-            metrics: TrainingMetrics.compute(swimSessions: Array(sessions), workouts: allWorkouts, profile: profile)
+            metrics: TrainingMetrics.compute(swimSessions: Array(sessions), workouts: allWorkouts, profile: profile),
+            strengthSessions: StrengthStore.shared.sessions
         )
     }
 

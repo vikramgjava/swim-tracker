@@ -7,6 +7,7 @@ struct CoachContext {
     var notes: [CoachNoteSnapshot]
     var metrics: TrainingMetrics
     var today: Date = .now
+    var strengthSessions: [StrengthSession] = []
 }
 
 struct CoachNoteSnapshot {
@@ -45,7 +46,7 @@ enum CoachPromptBuilder {
         All dates you send to tools must be ISO dates (YYYY-MM-DD) on or after today.
 
         GOAL
-        - Event: \(p.eventName), about \(p.eventDistanceMiles.formatted()) miles, on \(longDate(p.eventDate)) (\(daysToEvent) days away). The date is not fixed yet and can move.
+        - Event: \(p.eventName), about \(p.eventDistanceMiles.formatted()) miles, on \(longDate(p.eventDate)) (\(daysToEvent) days away). The date is not fixed yet and can move. Assumed cut-off pace: \(Int(p.qualifyingMinutesPerMile)) min per mile (unconfirmed).
         - Pool goal: \(Int(p.goalDistance).formatted()) yd continuous by \(longDate(p.goalDate)) (\(daysToGoal) days away).
         - Pool: \(p.poolLength) \(p.poolUnit.label.lowercased()) (all distances you write must be multiples of \(p.poolLength)). The app records distances in yards.
 
@@ -101,6 +102,13 @@ enum CoachPromptBuilder {
             for w in m.recentWeeks {
                 s += "  - Week of \(iso(w.weekStart)): planned \(w.plannedWorkouts), done \(w.completedWorkouts); \(w.swims) swims, \(Int(w.totalDistance)) yd, longest \(Int(w.longestContinuous)) yd, \(w.kept ? "kept" : "not kept")\n"
             }
+        }
+        if !c.strengthSessions.isEmpty {
+            let start = SeasonCalendar.startOfWeek(number: weekNumber - 3, seasonStart: p.seasonStart)
+            let recent = c.strengthSessions.filter { $0.date >= start }
+            s += "- Strength sessions from Apple Health, last 4 weeks: \(recent.count)"
+            if let last = c.strengthSessions.map(\.date).max() { s += ", last on \(iso(last))" }
+            s += "\n"
         }
         s += "- Missed-week rule result: \(m.advice.summary)"
         if let sug = m.suggestedLongSwim { s += " Suggested long swim: about \(Int(sug)) yd." }

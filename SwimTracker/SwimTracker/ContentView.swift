@@ -73,7 +73,8 @@ struct ContentView: View {
     }
 
     private func rescheduleNotifications() async {
-        let reminders = openWorkouts.map {
+        let today = Calendar.current.startOfDay(for: .now)
+        let reminders = openWorkouts.filter { $0.scheduledDate >= today }.map {
             NotificationService.WorkoutReminder(id: $0.id, date: $0.scheduledDate, title: $0.title,
                                                 distance: $0.actualTotalDistance, hasShortVersion: $0.shortVersion != nil)
         }
