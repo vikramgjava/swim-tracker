@@ -513,7 +513,12 @@ final class AnthropicService {
         if let mins = continuousMinutes { details += " (\(String(format: "%.1f", mins)) min)" }
         details += "\n"
         if let rest = restMinutes { details += "Total rest between sets: \(String(format: "%.1f", rest)) min\n" }
-        if let reason = session.stopReason, !reason.isEmpty { details += "What made the athlete stop: \(reason)\n" }
+        if let reason = StopReason.describe(session.stopReason) { details += "What made the athlete stop or rest: \(reason)\n" }
+        if session.isOpenWaterSwim {
+            details += "Open water swim"
+            if let t = session.waterTemperatureF { details += ", water \(Int(t))°F" }
+            details += "\n"
+        }
         if !session.notes.isEmpty { details += "Athlete notes: \(session.notes)\n" }
         if let data = session.detailedData {
             details += "Sets from Apple Watch:\n"

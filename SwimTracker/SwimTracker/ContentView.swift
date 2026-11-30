@@ -2,36 +2,84 @@ import SwiftUI
 import SwiftData
 
 struct ContentView: View {
-    @AppStorage("isDarkMode") private var isDarkMode = false
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.scenePhase) private var scenePhase
+    @Query(filter: #Predicate<Workout> { !$0.isCompleted }, sort: \Workout.scheduledDate)
+    private var openWorkouts: [Workout]
+
+    @Bindable private var router = AppRouter.shared
+    @State private var importer = AutoImportService.shared
+    @State private var checkInSession: SwimSession?
 
     var body: some View {
-        TabView {
-            DashboardView(isDarkMode: $isDarkMode)
-                .tabItem {
-                    Label("Dashboard", systemImage: "chart.bar.fill")
-                }
+        TabView(selection: $router.selectedTab) {
+            DashboardView()
+                .tabItem { Label("Dashboard", systemImage: "chart.bar.fill") }
+                .tag(AppTab.dashboard)
 
-            StatisticsView(isDarkMode: $isDarkMode)
-                .tabItem {
-                    Label("Statistics", systemImage: "chart.xyaxis.line")
-                }
+            StatisticsView()
+                .tabItem { Label("Statistics", systemImage: "chart.xyaxis.line") }
+                .tag(AppTab.statistics)
 
-            UpcomingView(isDarkMode: $isDarkMode)
-                .tabItem {
-                    Label("Upcoming", systemImage: "calendar")
-                }
+            UpcomingView()
+                .tabItem { Label("Upcoming", systemImage: "calendar") }
+                .tag(AppTab.upcoming)
 
-            ChatView(isDarkMode: $isDarkMode)
-                .tabItem {
-                    Label("Coach", systemImage: "bubble.left.and.bubble.right.fill")
-                }
+            ChatView()
+                .tabItem { Label("Coach", systemImage: "bubble.left.and.bubble.right.fill") }
+                .tag(AppTab.coach)
         }
-        .preferredColorScheme(isDarkMode ? .dark : .light)
         .task {
             UnitMigration.migrateIfNeeded(modelContext: modelContext)
             APIKeyStore.migrateFromUserDefaults()
             SeasonPlanStore.ensurePlan(modelContext, profile: ProfileStore.shared.profile)
+            NotificationService.shared.activate()
+            await refreshInBackground()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                Task { await refreshInBackground() }
+            }
+        }
+        .onChange(of: reminderSignature) {
+            Task { await rescheduleNotifications() }
+        }
+        .onChange(of: importer.pendingCheckIns) {
+            showNextCheckIn()
+        }
+        .sheet(item: $checkInSession, onDismiss: showNextCheckIn) { session in
+            PostSwimCheckInView(session: session) {
+                importer.pendingCheckIns.removeAll { $0 == session.persistentModelID }
+            }
+        }
+    }
+
+    /// Changes whenever anything that affects reminders changes.
+    private var reminderSignature: String {
+        let p = ProfileStore.shared.profile
+        let ids = openWorkouts.map { "\($0.id)\($0.scheduledDate.timeIntervalSince1970)" }.joined()
+        return "\(p.workoutRemindersEnabled)\(p.workoutReminderHour)\(p.weeklyCheckInEnabled)\(ids)"
+    }
+
+    private func refreshInBackground() async {
+        await importer.run(modelContext: modelContext)
+        await rescheduleNotifications()
+    }
+
+    private func rescheduleNotifications() async {
+        let reminders = openWorkouts.map {
+            NotificationService.WorkoutReminder(id: $0.id, date: $0.scheduledDate, title: $0.title,
+                                                distance: $0.actualTotalDistance, hasShortVersion: $0.shortVersion != nil)
+        }
+        await NotificationService.shared.reschedule(workouts: reminders, profile: ProfileStore.shared.profile)
+    }
+
+    private func showNextCheckIn() {
+        guard checkInSession == nil, let id = importer.pendingCheckIns.first else { return }
+        if let session = modelContext.model(for: id) as? SwimSession {
+            checkInSession = session
+        } else {
+            importer.pendingCheckIns.removeFirst()
         }
     }
 }

@@ -2,7 +2,6 @@ import SwiftUI
 import SwiftData
 
 struct UpcomingView: View {
-    @Binding var isDarkMode: Bool
     @Environment(\.modelContext) private var modelContext
     @Query(
         filter: #Predicate<Workout> { !$0.isCompleted },
@@ -297,6 +296,6 @@ struct SetRow: View {
 }
 
 #Preview {
-    UpcomingView(isDarkMode: .constant(false))
+    UpcomingView()
         .modelContainer(for: [SwimSession.self, Workout.self, SeasonPhase.self], inMemory: true)
 }

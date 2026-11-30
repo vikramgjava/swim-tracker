@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+import HealthKit
 
 struct LapData: Codable, Identifiable {
     var id = UUID()
@@ -60,6 +61,9 @@ final class SwimSession {
     var detailedDataJSON: String? // JSON-encoded WorkoutDetailedData
     var analysisJSON: String? // JSON-encoded WorkoutAnalysis
     var stopReason: String? // what made the swimmer stop: breath, arms, legs, boredom, time (comma separated)
+    var isOpenWater: Bool? // nil = unknown/legacy (treated as pool)
+    var waterTemperatureF: Double? // °F, from Apple Watch or entered by hand
+    var locationName: String? // optional, e.g. "Aquatic Park"
 
     /// Longest continuous swim distance (no rest). Uses detailed set data if available, falls back to total session distance.
     var longestContinuousDistance: Double {
@@ -112,6 +116,22 @@ final class SwimSession {
             self.detailedDataJSON = String(data: data, encoding: .utf8)
         } else {
             self.detailedDataJSON = nil
+        }
+    }
+}
+
+extension SwimSession {
+    var isOpenWaterSwim: Bool { isOpenWater ?? false }
+
+    /// Reads pool/open-water from the HealthKit workout metadata.
+    func applyHealthKitMetadata(from workout: HKWorkout) {
+        if let raw = workout.metadata?[HKMetadataKeySwimmingLocationType] as? NSNumber,
+           let type = HKWorkoutSwimmingLocationType(rawValue: raw.intValue) {
+            switch type {
+            case .openWater: isOpenWater = true
+            case .pool: isOpenWater = false
+            default: break
+            }
         }
     }
 }

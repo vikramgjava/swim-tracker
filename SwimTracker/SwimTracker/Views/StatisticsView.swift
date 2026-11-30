@@ -13,7 +13,6 @@ enum MonthlyTimeRange: String, CaseIterable {
 // MARK: - StatisticsView
 
 struct StatisticsView: View {
-    @Binding var isDarkMode: Bool
     @Query(sort: \SwimSession.date) private var allSessions: [SwimSession]
     @Query(sort: \EnduranceTarget.weekNumber) private var enduranceTargets: [EnduranceTarget]
     @State private var selectedWeekIndex: Int = 7 // 0-7, default to current week (index 7)
@@ -83,16 +82,7 @@ struct StatisticsView: View {
                 }
             }
             .navigationTitle("Statistics")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        isDarkMode.toggle()
-                    } label: {
-                        Image(systemName: isDarkMode ? "sun.max.fill" : "moon.fill")
-                    }
-                }
-            }
+
         }
     }
 
@@ -1474,6 +1464,6 @@ struct QuickStat: View {
 // MARK: - Preview
 
 #Preview {
-    StatisticsView(isDarkMode: .constant(false))
+    StatisticsView()
         .modelContainer(for: SwimSession.self, inMemory: true)
 }

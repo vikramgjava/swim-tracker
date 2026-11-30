@@ -26,6 +26,7 @@ struct SettingsView: View {
                 coachSection
                 notesSection
                 healthSection
+                remindersSection
                 planSection
             }
             .navigationTitle("Settings")
@@ -199,6 +200,40 @@ struct SettingsView: View {
             Text("Apple Health")
         } footer: {
             Text("Import swim workouts recorded on Apple Watch.")
+        }
+    }
+
+    private var remindersSection: some View {
+        Section {
+            Toggle("Workout reminders", isOn: $store.profile.workoutRemindersEnabled)
+            if store.profile.workoutRemindersEnabled {
+                Picker("Remind me at", selection: $store.profile.workoutReminderHour) {
+                    ForEach(5..<22) { hour in
+                        Text(hourLabel(hour)).tag(hour)
+                    }
+                }
+            }
+            Toggle("Sunday check-in", isOn: $store.profile.weeklyCheckInEnabled)
+        } header: {
+            Text("Reminders")
+        } footer: {
+            Text("Reminders arrive on days with a planned workout. The Sunday check-in (6 PM) opens the coach to plan next week.")
+        }
+        .onChange(of: store.profile.workoutRemindersEnabled) { _, on in if on { requestNotifications() } }
+        .onChange(of: store.profile.weeklyCheckInEnabled) { _, on in if on { requestNotifications() } }
+    }
+
+    private func hourLabel(_ hour: Int) -> String {
+        let date = Calendar.current.date(from: DateComponents(hour: hour)) ?? .now
+        return date.formatted(date: .omitted, time: .shortened)
+    }
+
+    private func requestNotifications() {
+        Task {
+            let allowed = await NotificationService.shared.requestAuthorization()
+            if !allowed {
+                saveError = "Notifications are turned off for this app. Turn them on in the Settings app to get reminders."
+            }
         }
     }
 

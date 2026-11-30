@@ -67,10 +67,13 @@ enum ImportDateRange: String, CaseIterable {
 // MARK: - DashboardView
 
 struct DashboardView: View {
-    @Binding var isDarkMode: Bool
     @Query(sort: \SwimSession.date, order: .reverse) private var sessions: [SwimSession]
     @Query(sort: \EnduranceTarget.weekNumber) private var enduranceTargets: [EnduranceTarget]
+    @Query(sort: \Workout.scheduledDate) private var allWorkouts: [Workout]
+    @Query(sort: \SeasonPhase.order) private var phases: [SeasonPhase]
+    @Environment(\.modelContext) private var modelContext
     @State private var showingLogSwim = false
+    @State private var showingSettings = false
     @State private var healthKitManager = HealthKitManager()
     @State private var showingHealthKitImport = false
     @State private var selectedSession: SwimSession?
@@ -100,6 +103,17 @@ struct DashboardView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 20) {
+                    // Consistency first: did I keep the week?
+                    ConsistencyCard(
+                        metrics: TrainingMetrics.compute(swimSessions: Array(sessions), workouts: allWorkouts, profile: ProfileStore.shared.profile),
+                        profile: ProfileStore.shared.profile,
+                        phaseName: SeasonPlanner.currentPhase(in: phases.map(\.snapshot)).map { "\($0.name) phase" },
+                        onAskCoach: { prompt in
+                            AppRouter.shared.pendingCoachPrompt = prompt
+                            AppRouter.shared.selectedTab = .coach
+                        }
+                    )
+
                     // Goal Progress (hero element)
                     if !sessions.isEmpty {
                         goalProgressSection
@@ -197,25 +211,34 @@ struct DashboardView: View {
                 SessionDetailView(session: session)
             }
             .navigationTitle("Dashboard")
-            .navigationBarTitleDisplayMode(.inline)
+
+            .refreshable {
+                await AutoImportService.shared.run(modelContext: modelContext, force: true)
+                if healthKitEnabled {
+                    await healthKitManager.fetchSwimWorkouts(from: ImportDateRange.last12Months.startDate, to: .now)
+                }
+            }
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        showingSettings = true
+                    } label: {
+                        Label("Settings", systemImage: "gearshape")
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
-                    HStack(spacing: 16) {
-                        Button {
-                            showingLogSwim = true
-                        } label: {
-                            Image(systemName: "plus.circle.fill")
-                        }
-                        Button {
-                            isDarkMode.toggle()
-                        } label: {
-                            Image(systemName: isDarkMode ? "sun.max.fill" : "moon.fill")
-                        }
+                    Button {
+                        showingLogSwim = true
+                    } label: {
+                        Label("Log Swim", systemImage: "plus")
                     }
                 }
             }
+            .sheet(isPresented: $showingSettings) {
+                SettingsView()
+            }
             .sheet(isPresented: $showingLogSwim) {
-                LogSwimView(isDarkMode: $isDarkMode)
+                LogSwimView()
             }
             .sheet(isPresented: $showingHealthKitImport) {
                 HealthKitImportSheet(healthKitManager: healthKitManager)
@@ -440,6 +463,7 @@ struct HealthKitImportSheet: View {
     @State private var selectedWorkout: HKWorkoutProxy?
     @State private var importDifficulty: Int = 5
     @State private var importNotes: String = ""
+    @State private var importReasons: Set<StopReason> = []
     @State private var linkedWorkoutId: String?
     @State private var detailedData: WorkoutDetailedData?
     @State private var isLoadingDetails = false
@@ -468,7 +492,6 @@ struct HealthKitImportSheet: View {
         let sevenDaysAgo = Calendar.current.date(byAdding: .day, value: -7, to: .now) ?? .now
         let filtered = upcomingWorkouts.filter { !$0.isCompleted && $0.scheduledDate >= sevenDaysAgo }
             .sorted { $0.scheduledDate < $1.scheduledDate }
-        print("[Import] Linkable workouts: \(filtered.count) of \(upcomingWorkouts.count) total")
         return filtered
     }
 
@@ -718,13 +741,14 @@ struct HealthKitImportSheet: View {
                 }
             }
 
-            Section("Difficulty (1-10)") {
-                Picker("Difficulty", selection: $importDifficulty) {
-                    ForEach(1...10, id: \.self) { level in
-                        Text("\(level)").tag(level)
-                    }
+            Section {
+                Stepper(value: $importDifficulty, in: 1...10) {
+                    LabeledContent("How hard did it feel?", value: "\(importDifficulty)/10")
                 }
-                .pickerStyle(.segmented)
+            }
+
+            Section("What made you stop or rest?") {
+                StopReasonPicker(selection: $importReasons)
             }
 
             Section("Notes") {
@@ -766,6 +790,7 @@ struct HealthKitImportSheet: View {
         detailedData = nil
         importDifficulty = 5
         importNotes = ""
+        importReasons = []
         linkedWorkoutId = nil
     }
 
@@ -777,10 +802,8 @@ struct HealthKitImportSheet: View {
             detailedData = await details
             if let effortScore = await effort {
                 importDifficulty = effortScore
-                print("[Import] Pre-filled difficulty from Apple Watch effort score: \(effortScore)")
             } else {
                 importDifficulty = 5
-                print("[Import] No effort score available, defaulting difficulty to 5")
             }
             isLoadingDetails = false
         }
@@ -797,8 +820,9 @@ struct HealthKitImportSheet: View {
             healthKitId: proxy.id,
             detailedData: detailedData
         )
+        session.stopReason = StopReason.encode(importReasons)
+        session.applyHealthKitMetadata(from: proxy.workout)
         modelContext.insert(session)
-        print("[Import] Imported workout: \(proxy.date.formatted(date: .abbreviated, time: .omitted)), \(Int(proxy.distance))yd, difficulty=\(importDifficulty)")
 
         // Mark linked workout as completed (Bug 2)
         if let workoutIdString = linkedWorkoutId,
@@ -808,9 +832,7 @@ struct HealthKitImportSheet: View {
             if let workout = try? modelContext.fetch(descriptor).first {
                 workout.isCompleted = true
                 workout.completedDate = Date()
-                print("[Import] Marked workout '\(workout.title)' (id: \(workoutIdString)) as completed")
             } else {
-                print("[Import] Warning: Could not find linked workout with id \(workoutIdString)")
             }
         }
 
@@ -831,13 +853,10 @@ struct HealthKitImportSheet: View {
                         currentAnalysis = analysis
                         showImportSuccess = false
                         showingAnalysis = true
-                        print("[Import] Analysis complete: score=\(analysis.performanceScore)")
                     } else {
-                        print("[Import] Analysis returned nil, skipping")
                         showImportSuccess = true
                     }
                 } catch {
-                    print("[Import] Failed to analyze workout: \(error.localizedDescription)")
                     showImportSuccess = true
                 }
             }
@@ -870,7 +889,6 @@ struct HealthKitImportSheet: View {
                 let detailsResult = await details
                 let effortResult = await effort
                 let difficulty = effortResult ?? 5
-                print("[BulkImport] Workout \(proxy.date.formatted(date: .abbreviated, time: .omitted)): effort=\(effortResult.map { String($0) } ?? "nil") → difficulty=\(difficulty)")
 
                 let session = SwimSession(
                     date: proxy.date,
@@ -881,6 +899,7 @@ struct HealthKitImportSheet: View {
                     healthKitId: proxy.id,
                     detailedData: detailsResult
                 )
+                session.applyHealthKitMetadata(from: proxy.workout)
                 modelContext.insert(session)
                 bulkImportedCount += 1
                 bulkImportProgress += 1
@@ -918,6 +937,6 @@ struct StatCard: View {
 }
 
 #Preview {
-    DashboardView(isDarkMode: .constant(false))
+    DashboardView()
         .modelContainer(for: SwimSession.self, inMemory: true)
 }

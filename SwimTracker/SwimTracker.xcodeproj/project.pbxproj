@@ -52,6 +52,12 @@
 		C0920EF25746F34918860CB2 /* TrainingMetricsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0E659C0B65B87C470125785 /* TrainingMetricsTests.swift */; };
 		C02F8C171F2B06366CB1D306 /* WorkoutParsingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AC8557BD43A93317A73FE5 /* WorkoutParsingTests.swift */; };
 		C0131463F2EB8E8B50A44C6D /* KeychainMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0F9BC00BE050F63C86DE5EB /* KeychainMigrationTests.swift */; };
+		B10B16DDA94900750FEAE86F /* StopReason.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00B16DDA94900750FEAE86F /* StopReason.swift */; };
+		B1EAC08B8758411E1704846B /* PostSwimCheckInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0EAC08B8758411E1704846B /* PostSwimCheckInView.swift */; };
+		B1ED41AD1682FB383F2F908D /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0ED41AD1682FB383F2F908D /* Haptics.swift */; };
+		B18BD9F8563725FABB0AE6E4 /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B08BD9F8563725FABB0AE6E4 /* NotificationService.swift */; };
+		B154EED213B934FB804221F7 /* AutoImportService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B054EED213B934FB804221F7 /* AutoImportService.swift */; };
+		B1241BE30EE5FF9C08F90F01 /* ConsistencyCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0241BE30EE5FF9C08F90F01 /* ConsistencyCard.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -113,6 +119,12 @@
 		C0E659C0B65B87C470125785 /* TrainingMetricsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingMetricsTests.swift; sourceTree = "<group>"; };
 		C0AC8557BD43A93317A73FE5 /* WorkoutParsingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutParsingTests.swift; sourceTree = "<group>"; };
 		C0F9BC00BE050F63C86DE5EB /* KeychainMigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainMigrationTests.swift; sourceTree = "<group>"; };
+		B00B16DDA94900750FEAE86F /* StopReason.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StopReason.swift; sourceTree = "<group>"; };
+		B0EAC08B8758411E1704846B /* PostSwimCheckInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PostSwimCheckInView.swift; sourceTree = "<group>"; };
+		B0ED41AD1682FB383F2F908D /* Haptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Haptics.swift; sourceTree = "<group>"; };
+		B08BD9F8563725FABB0AE6E4 /* NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
+		B054EED213B934FB804221F7 /* AutoImportService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoImportService.swift; sourceTree = "<group>"; };
+		B0241BE30EE5FF9C08F90F01 /* ConsistencyCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsistencyCard.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -161,6 +173,7 @@
 		A1B2C3D400000022 /* Models */ = {
 			isa = PBXGroup;
 			children = (
+				B00B16DDA94900750FEAE86F /* StopReason.swift */,
 				B0218572F326436A489DF21F /* SeasonPhase.swift */,
 				B04AC6999D505DAA8D710950 /* AthleteProfile.swift */,
 				A1B2C3D400000003 /* SwimSession.swift */,
@@ -175,6 +188,8 @@
 		A1B2C3D400000023 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				B0241BE30EE5FF9C08F90F01 /* ConsistencyCard.swift */,
+				B0EAC08B8758411E1704846B /* PostSwimCheckInView.swift */,
 				B0DA8F9E86BD658CD20B30F6 /* SeasonPlanView.swift */,
 				B0C4E12AE3D6C869C938416B /* SettingsView.swift */,
 				A1B2C3D400000004 /* DashboardView.swift */,
@@ -219,6 +234,8 @@
 		A1B2C3D400000026 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				B054EED213B934FB804221F7 /* AutoImportService.swift */,
+				B08BD9F8563725FABB0AE6E4 /* NotificationService.swift */,
 				B0E352E89E212DAD077A57D4 /* CoachPromptBuilder.swift */,
 				B009ACFB8BEE79AAA00C54A6 /* TrainingMetrics.swift */,
 				B0FFD38315314423B34A896F /* SeasonPlanner.swift */,
@@ -233,6 +250,7 @@
 		A1B2C3D400000027 /* Helpers */ = {
 			isa = PBXGroup;
 			children = (
+				B0ED41AD1682FB383F2F908D /* Haptics.swift */,
 				B067F3ACD525D5B7C9EFCDBB /* KeychainStore.swift */,
 				A1B2C3D40000000D /* WorkoutSeeder.swift */,
 				A1B2C3D400000093 /* UnitMigration.swift */,
@@ -351,6 +369,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B1241BE30EE5FF9C08F90F01 /* ConsistencyCard.swift in Sources */,
+				B154EED213B934FB804221F7 /* AutoImportService.swift in Sources */,
+				B18BD9F8563725FABB0AE6E4 /* NotificationService.swift in Sources */,
+				B1ED41AD1682FB383F2F908D /* Haptics.swift in Sources */,
+				B1EAC08B8758411E1704846B /* PostSwimCheckInView.swift in Sources */,
+				B10B16DDA94900750FEAE86F /* StopReason.swift in Sources */,
 				B1DA8F9E86BD658CD20B30F6 /* SeasonPlanView.swift in Sources */,
 				B1C4E12AE3D6C869C938416B /* SettingsView.swift in Sources */,
 				B1E352E89E212DAD077A57D4 /* CoachPromptBuilder.swift in Sources */,

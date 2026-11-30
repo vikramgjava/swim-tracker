@@ -2,7 +2,6 @@ import SwiftUI
 import SwiftData
 
 struct ChatView: View {
-    @Binding var isDarkMode: Bool
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \ChatMessage.timestamp) private var messages: [ChatMessage]
     @Query(sort: \SwimSession.date, order: .reverse) private var sessions: [SwimSession]
@@ -81,6 +80,7 @@ struct ChatView: View {
                     quickActionsBar
                 }
                 .onAppear {
+                    consumePendingPrompt()
                     refreshInsights()
                     scrollToBottom(proxy: proxy)
                 }
@@ -144,14 +144,7 @@ struct ChatView: View {
                     Button {
                         showSettings = true
                     } label: {
-                        Image(systemName: "gearshape")
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        isDarkMode.toggle()
-                    } label: {
-                        Image(systemName: isDarkMode ? "sun.max.fill" : "moon.fill")
+                        Label("Settings", systemImage: "gearshape")
                     }
                 }
             }
@@ -164,6 +157,9 @@ struct ChatView: View {
                 }
             } message: {
                 Text(service.errorMessage ?? "An unknown error occurred.")
+            }
+            .onChange(of: AppRouter.shared.pendingCoachPrompt) {
+                consumePendingPrompt()
             }
             .onChange(of: service.errorMessage) {
                 if service.errorMessage != nil {
@@ -324,6 +320,9 @@ struct ChatView: View {
             for s in recentSessions {
                 var line = "  \(s.date.formatted(date: .abbreviated, time: .omitted)): \(Int(s.distance))yd in \(Int(s.duration))min, difficulty \(s.difficulty)/10"
                 if !s.notes.isEmpty { line += " — \(s.notes)" }
+                line += ", longest continuous \(Int(s.longestContinuousDistance))yd"
+                if let reason = StopReason.describe(s.stopReason) { line += ", stopped because of: \(reason)" }
+                if s.isOpenWaterSwim { line += ", OPEN WATER" + (s.waterTemperatureF.map { " \(Int($0))°F" } ?? "") }
                 if s.healthKitId != nil { line += " (from Apple Watch)" }
 
                 // Include detailed data if available
@@ -482,8 +481,11 @@ struct ChatView: View {
         }
 
         text += "\n- Longest continuous: \(Int(lastSwim.longestContinuousDistance))yd"
-        if let reason = lastSwim.stopReason, !reason.isEmpty {
-            text += "\n- What made me stop: \(reason)"
+        if let reason = StopReason.describe(lastSwim.stopReason) {
+            text += "\n- What made me stop or rest: \(reason)"
+        }
+        if lastSwim.isOpenWaterSwim {
+            text += "\n- Open water" + (lastSwim.waterTemperatureF.map { ", water \(Int($0))°F" } ?? "")
         }
         text += "\n\nProgress toward the \(Int(profile.goalDistance).formatted()) yd continuous goal: \(String(format: "%.0f", progress))% (longest continuous this season: \(Int(longest))yd)"
 
@@ -499,6 +501,13 @@ struct ChatView: View {
 
         messageText = text
         sendMessage()
+    }
+
+    private func consumePendingPrompt() {
+        if let prompt = AppRouter.shared.pendingCoachPrompt {
+            messageText = prompt
+            AppRouter.shared.pendingCoachPrompt = nil
+        }
     }
 
     private func buildCoachContext() -> CoachContext {
@@ -592,6 +601,6 @@ struct MessageBubble: View {
 }
 
 #Preview {
-    ChatView(isDarkMode: .constant(false))
+    ChatView()
         .modelContainer(for: [SwimSession.self, ChatMessage.self, Workout.self, EnduranceTarget.self, SeasonPhase.self, CoachNote.self], inMemory: true)
 }
