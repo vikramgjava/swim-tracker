@@ -1,5 +1,7 @@
 # SwimTracker: season-plan-and-coach branch
 
+See [GALLERY.md](GALLERY.md) for every screen at a glance.
+
 What changed on this branch, how to run it, what to check on your phone, and how to turn on the parts that
 need your Apple developer account.
 
@@ -37,6 +39,11 @@ need your Apple developer account.
 - Settings → Claude on Your Mac: Export for Claude (one file, no API key inside) and Import Plan from File
   (preview first; only the days the plan covers are replaced). The local MCP server is in `tools/swim-mcp`
   (see its README for Claude Code and Claude desktop setup).
+
+**Bay conditions**
+- From the Build phase, and on open water workouts: water temperature (Alameda by default), tides
+  (San Francisco) and Golden Gate current predictions from NOAA. Information only, never a safety
+  clearance. Stations are in Settings; only the station id is sent.
 
 **Data and safety**
 - Apple Health swims import automatically on open; deleted ones don't come back; hand-logged swims merge
