@@ -48,7 +48,21 @@
 		B1E352E89E212DAD077A57D4 /* CoachPromptBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0E352E89E212DAD077A57D4 /* CoachPromptBuilder.swift */; };
 		B1C4E12AE3D6C869C938416B /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0C4E12AE3D6C869C938416B /* SettingsView.swift */; };
 		B1DA8F9E86BD658CD20B30F6 /* SeasonPlanView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0DA8F9E86BD658CD20B30F6 /* SeasonPlanView.swift */; };
+		C0CE59FD5EB8697AC3756ABE /* SeasonPlannerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C07FBA4F54161E373FC17374 /* SeasonPlannerTests.swift */; };
+		C0920EF25746F34918860CB2 /* TrainingMetricsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0E659C0B65B87C470125785 /* TrainingMetricsTests.swift */; };
+		C02F8C171F2B06366CB1D306 /* WorkoutParsingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AC8557BD43A93317A73FE5 /* WorkoutParsingTests.swift */; };
+		C0131463F2EB8E8B50A44C6D /* KeychainMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0F9BC00BE050F63C86DE5EB /* KeychainMigrationTests.swift */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		C0431387EB7262E1CFC79B12 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A1B2C3D400000060 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A1B2C3D400000030;
+			remoteInfo = SwimTracker;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		A1B2C3D400000001 /* SwimTrackerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwimTrackerApp.swift; sourceTree = "<group>"; };
@@ -94,10 +108,22 @@
 		B0E352E89E212DAD077A57D4 /* CoachPromptBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachPromptBuilder.swift; sourceTree = "<group>"; };
 		B0C4E12AE3D6C869C938416B /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		B0DA8F9E86BD658CD20B30F6 /* SeasonPlanView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeasonPlanView.swift; sourceTree = "<group>"; };
+		C0F5BF48AA40CAD7891EB709 /* SwimTrackerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SwimTrackerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		C07FBA4F54161E373FC17374 /* SeasonPlannerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeasonPlannerTests.swift; sourceTree = "<group>"; };
+		C0E659C0B65B87C470125785 /* TrainingMetricsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingMetricsTests.swift; sourceTree = "<group>"; };
+		C0AC8557BD43A93317A73FE5 /* WorkoutParsingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutParsingTests.swift; sourceTree = "<group>"; };
+		C0F9BC00BE050F63C86DE5EB /* KeychainMigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainMigrationTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		A1B2C3D400000041 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C04F6F5CC3FCCF73F75AE9CC /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -111,6 +137,7 @@
 			isa = PBXGroup;
 			children = (
 				A1B2C3D400000021 /* SwimTracker */,
+				C0DB0F6F37EBEB6EA0948912 /* SwimTrackerTests */,
 				A1B2C3D400000025 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -184,6 +211,7 @@
 			isa = PBXGroup;
 			children = (
 				A1B2C3D400000031 /* SwimTracker.app */,
+				C0F5BF48AA40CAD7891EB709 /* SwimTrackerTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -212,6 +240,17 @@
 			path = Helpers;
 			sourceTree = "<group>";
 		};
+		C0DB0F6F37EBEB6EA0948912 /* SwimTrackerTests */ = {
+			isa = PBXGroup;
+			children = (
+				C0F9BC00BE050F63C86DE5EB /* KeychainMigrationTests.swift */,
+				C0AC8557BD43A93317A73FE5 /* WorkoutParsingTests.swift */,
+				C0E659C0B65B87C470125785 /* TrainingMetricsTests.swift */,
+				C07FBA4F54161E373FC17374 /* SeasonPlannerTests.swift */,
+			);
+			path = SwimTrackerTests;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -232,6 +271,24 @@
 			productReference = A1B2C3D400000031 /* SwimTracker.app */;
 			productType = "com.apple.product-type.application";
 		};
+		C042AEFBAE01D2DFD981F7DA /* SwimTrackerTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C031E2E789B400B328045AA5 /* Build configuration list for PBXNativeTarget "SwimTrackerTests" */;
+			buildPhases = (
+				C0F2AB5FB218DA8B84623F45 /* Sources */,
+				C04F6F5CC3FCCF73F75AE9CC /* Frameworks */,
+				C055B558C7EF820E6E00E599 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				C02254342BECCEAFBD04538E /* PBXTargetDependency */,
+			);
+			name = SwimTrackerTests;
+			productName = SwimTrackerTests;
+			productReference = C0F5BF48AA40CAD7891EB709 /* SwimTrackerTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -244,6 +301,10 @@
 				TargetAttributes = {
 					A1B2C3D400000030 = {
 						CreatedOnToolsVersion = 15.0;
+					};
+					C042AEFBAE01D2DFD981F7DA = {
+						CreatedOnToolsVersion = 15.0;
+						TestTargetID = A1B2C3D400000030;
 					};
 				};
 			};
@@ -261,6 +322,7 @@
 			projectRoot = "";
 			targets = (
 				A1B2C3D400000030 /* SwimTracker */,
+				C042AEFBAE01D2DFD981F7DA /* SwimTrackerTests */,
 			);
 		};
 /* End PBXProject section */
@@ -272,6 +334,13 @@
 			files = (
 				A1B2C3D400000018 /* Preview Assets.xcassets in Resources */,
 				A1B2C3D400000017 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C055B558C7EF820E6E00E599 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -324,7 +393,26 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C0F2AB5FB218DA8B84623F45 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C0131463F2EB8E8B50A44C6D /* KeychainMigrationTests.swift in Sources */,
+				C02F8C171F2B06366CB1D306 /* WorkoutParsingTests.swift in Sources */,
+				C0920EF25746F34918860CB2 /* TrainingMetricsTests.swift in Sources */,
+				C0CE59FD5EB8697AC3756ABE /* SeasonPlannerTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		C02254342BECCEAFBD04538E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A1B2C3D400000030 /* SwimTracker */;
+			targetProxy = C0431387EB7262E1CFC79B12 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		A1B2C3D400000050 /* Debug */ = {
@@ -514,6 +602,44 @@
 			};
 			name = Release;
 		};
+		C08EC20AB1BA3D14874E08BB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 7UW43YH83S;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.vikramgjava.swimtrackerTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SwimTracker.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/SwimTracker";
+			};
+			name = Debug;
+		};
+		C0D20203824186CAB71C4780 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 7UW43YH83S;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.vikramgjava.swimtrackerTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SwimTracker.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/SwimTracker";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -531,6 +657,15 @@
 			buildConfigurations = (
 				A1B2C3D400000052 /* Debug */,
 				A1B2C3D400000053 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C031E2E789B400B328045AA5 /* Build configuration list for PBXNativeTarget "SwimTrackerTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C08EC20AB1BA3D14874E08BB /* Debug */,
+				C0D20203824186CAB71C4780 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

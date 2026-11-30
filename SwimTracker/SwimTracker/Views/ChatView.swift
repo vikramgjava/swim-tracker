@@ -450,7 +450,7 @@ struct ChatView: View {
     private func shareLastSwim() {
         guard let lastSwim = sessions.first else { return }
 
-        let metrics = TrainingMetrics.compute(sessions: Array(sessions), workouts: allWorkouts, profile: profile)
+        let metrics = TrainingMetrics.compute(swimSessions: Array(sessions), workouts: allWorkouts, profile: profile)
         let longest = metrics.currentLongestContinuous ?? 0
         let progress = profile.goalDistance > 0 ? min(longest / profile.goalDistance * 100, 100) : 0
 
@@ -506,7 +506,7 @@ struct ChatView: View {
             profile: profile,
             phases: phases.map(\.snapshot),
             notes: coachNotes.map { CoachNoteSnapshot(text: $0.text, category: $0.category, createdAt: $0.createdAt) },
-            metrics: TrainingMetrics.compute(sessions: Array(sessions), workouts: allWorkouts, profile: profile)
+            metrics: TrainingMetrics.compute(swimSessions: Array(sessions), workouts: allWorkouts, profile: profile)
         )
     }
 

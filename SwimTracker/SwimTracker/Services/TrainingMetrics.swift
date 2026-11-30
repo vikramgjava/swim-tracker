@@ -163,7 +163,7 @@ extension WorkoutPoint {
 
 extension TrainingMetrics {
     @MainActor
-    static func compute(sessions: [SwimSession], workouts: [Workout], profile: AthleteProfile, today: Date = .now) -> TrainingMetrics {
+    static func compute(swimSessions sessions: [SwimSession], workouts: [Workout], profile: AthleteProfile, today: Date = .now) -> TrainingMetrics {
         compute(sessions: sessions.map(SessionPoint.init), workouts: workouts.map(WorkoutPoint.init), profile: profile, today: today)
     }
 }
