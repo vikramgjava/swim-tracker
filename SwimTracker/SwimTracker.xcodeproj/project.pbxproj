@@ -90,6 +90,8 @@
 		C00A7036125E2082AE209EEF /* BayConditionsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C03C264488674202488AB220 /* BayConditionsTests.swift */; };
 		B1A232F88767F3095706A009 /* StatsInsights.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0A232F88767F3095706A009 /* StatsInsights.swift */; };
 		C01F7FB4827114E6AF76DECE /* StatsInsightsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0F6D20CDE12A1A96E7BB743 /* StatsInsightsTests.swift */; };
+		B15C309F1539CAEAB4071025 /* Formatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = B05C309F1539CAEAB4071025 /* Formatting.swift */; };
+		B18D7B65A44C8D6F4A26E89C /* HealthKitImportSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B08D7B65A44C8D6F4A26E89C /* HealthKitImportSheet.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -189,6 +191,8 @@
 		C03C264488674202488AB220 /* BayConditionsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BayConditionsTests.swift; sourceTree = "<group>"; };
 		B0A232F88767F3095706A009 /* StatsInsights.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsInsights.swift; sourceTree = "<group>"; };
 		C0F6D20CDE12A1A96E7BB743 /* StatsInsightsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsInsightsTests.swift; sourceTree = "<group>"; };
+		B05C309F1539CAEAB4071025 /* Formatting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Formatting.swift; sourceTree = "<group>"; };
+		B08D7B65A44C8D6F4A26E89C /* HealthKitImportSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitImportSheet.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -252,6 +256,7 @@
 		A1B2C3D400000023 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				B08D7B65A44C8D6F4A26E89C /* HealthKitImportSheet.swift */,
 				B03DEAC8B86BB2B4C160EA15 /* TechniqueSection.swift */,
 				B0D912FFD9AA054515333BCB /* CoachHomeView.swift */,
 				B012C8AA5A2FA95F1E904D22 /* DashboardCards.swift */,
@@ -329,6 +334,7 @@
 		A1B2C3D400000027 /* Helpers */ = {
 			isa = PBXGroup;
 			children = (
+				B05C309F1539CAEAB4071025 /* Formatting.swift */,
 				B044C01D023F99B06184C58B /* DemoData.swift */,
 				B0A4F31433954C85E75842AC /* AppLog.swift */,
 				B0ED41AD1682FB383F2F908D /* Haptics.swift */,
@@ -465,6 +471,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B18D7B65A44C8D6F4A26E89C /* HealthKitImportSheet.swift in Sources */,
+				B15C309F1539CAEAB4071025 /* Formatting.swift in Sources */,
 				B1A232F88767F3095706A009 /* StatsInsights.swift in Sources */,
 				B1F7D43840EFB7A23A661495 /* BayConditions.swift in Sources */,
 				B1F2DCBD3C48A43C76E96FAA /* ClaudeBridge.swift in Sources */,
