@@ -22,7 +22,7 @@ need your Apple developer account.
 - Card home: verdict with a number, next swim, the week's focus, last swim in three lines, last week's
   recap, a strength-load warning when relevant, and "Life happens" adjustments (missed a swim, short on time,
   tired or sore, travelling, too easy, too hard) with a before/after preview. All of this works without a key.
-- Questions go to a chat sheet. Answers are a headline plus up to 3 bullets (details behind More).
+- Questions go to a chat sheet. Answers stream in as a headline plus up to 3 bullets (details behind More).
 - Model: Opus 5.5 by default (Settings → Coach). "What your coach knows" shows its numbers and notes.
 
 **Statistics**
@@ -32,6 +32,11 @@ need your Apple developer account.
   follow stored coach targets and never moved). Coach targets show as separate markers.
 - Technique: takeaway cards (strokes per length on same-length pool laps only, pace fade, freestyle share,
   swimming vs resting, heart-rate zones).
+
+**Claude on your Mac**
+- Settings → Claude on Your Mac: Export for Claude (one file, no API key inside) and Import Plan from File
+  (preview first; only the days the plan covers are replaced). The local MCP server is in `tools/swim-mcp`
+  (see its README for Claude Code and Claude desktop setup).
 
 **Data and safety**
 - Apple Health swims import automatically on open; deleted ones don't come back; hand-logged swims merge
@@ -83,6 +88,10 @@ need your Apple developer account.
 2. Add an App Group to both targets (e.g. `group.com.vikramgjava.swimtracker`) and move the SwiftData
    store into the group container so the widget can read it.
 3. Build a small timeline provider that reads the next workout and the kept-week streak.
+
+## Built-in plan over a season
+See `docs/SEASON_SIMULATION.md`: long swims start at about 250 yd, grow ~10% a week with lighter and test
+weeks, reach a mile in Base and about 3,500 yd (capped near the goal) in the open water phase, then taper.
 
 ## Known limits
 - The simulator can't test Health, routes or the live coach; see the checklist above.

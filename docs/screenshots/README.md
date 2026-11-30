@@ -1,9 +1,12 @@
-# Screenshots (simulator, Debug demo data via `-seedDemoData`)
+# Screenshots (final build, simulator)
 
-- `final-light-*`: Dashboard, Statistics, Upcoming, Coach in light mode
-- `final-dark-*`: Dashboard and Statistics in dark mode
-- `final-xl-upcoming`: Upcoming at accessibility text size
-- `onboarding`: first-run setup
-- `chart-*`: new Statistics charts rendered by the unit tests with sample data
+Demo data from `-seedDemoData` (10 made-up swims over 6 weeks), not your history.
 
-Demo data is made up (10 swims over 6 weeks); it is not VJ's history.
+- `light-small-*`: Dashboard, Statistics, Plan, Coach on a small iPhone in light mode
+- `dark-large-*`: Dashboard and Coach on a large iPhone in dark mode
+- `flow-workout`: a workout as you'd read it at the pool
+- `flow-adjust`: "Life happens" → Too hard, before and after
+- `flow-checkin`: the "How did it go?" sheet after a swim
+- `import`: importing a plan written by Claude on the Mac
+- `onboard`: first-run setup
+- `chart-*`: Statistics charts rendered by the unit tests with sample data

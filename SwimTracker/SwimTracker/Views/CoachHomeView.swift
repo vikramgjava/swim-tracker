@@ -207,6 +207,12 @@ struct CoachVerdict {
             return CoachVerdict(headline: "Ahead of plan.", detail: "Current level \(Int(p.currentLevel ?? 0)) yd.\(change)", tint: .green)
         case .onTrack:
             return CoachVerdict(headline: "On track.", detail: "Current level \(Int(p.currentLevel ?? 0)) yd.\(change)", tint: .blue)
+        case .behind where (p.currentLevel ?? 0) >= p.expectedNow * 0.9:
+            // Close to the plan today, but the trend reaches the goal late.
+            let weeks = abs(p.weeksVersusGoalDate ?? 0)
+            return CoachVerdict(headline: "Behind pace.",
+                                detail: "Current level \(Int(p.currentLevel ?? 0)) yd. At this rate the goal comes \(weeks) week\(weeks == 1 ? "" : "s") late.\(change)",
+                                tint: .orange)
         case .behind:
             let gap = Int(p.expectedNow - (p.currentLevel ?? 0))
             return CoachVerdict(headline: "Behind by \(gap) yd.", detail: "Current level \(Int(p.currentLevel ?? 0)) yd; plan expects \(Int(p.expectedNow)).\(change)", tint: .orange)

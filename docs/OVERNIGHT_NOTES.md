@@ -37,6 +37,8 @@ in the working tree and kept out of every commit (commits use HEAD's pbxproj plu
 - Screens walked in the simulator in light, dark and accessibility-large text with demo data.
 
 ## Later builds (newest first; install the newest)
+- See the final delta report for the last build; fourth review fixed hostile plan files, streaming
+  cut-offs and MCP server robustness, and the Coach "behind pace" wording.
 - **3.2 (202611300210), 02:12 PT, commit 959b308 — final.** Season-simulation caps on long swims and
   steady volume, streaming coach answers with fallback, day-one trend tiles hidden until there is data.
 - 3.2 (202611300154), 01:56 PT, commit 2718af4. Adds Export for Claude / Import Plan and the
