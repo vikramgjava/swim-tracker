@@ -1,5 +1,11 @@
 # App gallery
 
+## Coach timeline (build 3.2 (202611300657))
+
+| Today and history (top) | Latest answer (dark) | Latest answer (light) |
+|---|---|---|
+| <img src="screenshots/coach/top-dark.jpg" width="220"> | <img src="screenshots/coach/bottom-dark.jpg" width="220"> | <img src="screenshots/coach/L-light-coach.jpg" width="220"> |
+
 ## Polish pass (build 3.2 (202611300639), Nov 30)
 
 Before is build 0558, after is 0639. Same demo data; large phone unless noted.
