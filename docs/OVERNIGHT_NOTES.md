@@ -36,6 +36,13 @@ in the working tree and kept out of every commit (commits use HEAD's pbxproj plu
   (signed simulator build; unsigned builds cannot use the Keychain).
 - Screens walked in the simulator in light, dark and accessibility-large text with demo data.
 
+## Later builds
+- 3.2 (202611300111), 01:14 PT, commit daf9b47: built-in week plan and Plan tab, new Dashboard, live
+  endurance projection (the old adaptive line followed stored coach targets, so it never moved), Coach card
+  home with instant adjustments and short structured answers, Opus 5.5 default, Technique takeaway cards,
+  second review fixes.
+- See docs/README.md for the feature list and the phone test checklist.
+
 ## Code review fixes (commit b4a6e1d)
 A review of the branch found and I fixed: check-in sheet reappearing after a swipe; an extra swim marking
 the next day's planned workout done; Watch import duplicating a hand-logged swim; onboarding able to clear a
