@@ -10,6 +10,7 @@ struct ContentView: View {
     @Bindable private var router = AppRouter.shared
     @State private var importer = AutoImportService.shared
     @State private var checkInSession: SwimSession?
+    @AppStorage(OnboardingView.doneKey) private var didOnboard = false
 
     var body: some View {
         TabView(selection: $router.selectedTab) {
@@ -34,6 +35,7 @@ struct ContentView: View {
             APIKeyStore.migrateFromUserDefaults()
             SeasonPlanStore.ensurePlan(modelContext, profile: ProfileStore.shared.profile)
             #if DEBUG
+            if DemoData.isRequested { didOnboard = true }
             DemoData.seedIfRequested(modelContext)
             if let tab = ProcessInfo.processInfo.environment["START_TAB"].flatMap(AppTab.init(rawValue:)) {
                 router.selectedTab = tab
@@ -52,6 +54,9 @@ struct ContentView: View {
         }
         .onChange(of: importer.pendingCheckIns) {
             showNextCheckIn()
+        }
+        .fullScreenCover(isPresented: Binding(get: { !didOnboard }, set: { _ in })) {
+            OnboardingView()
         }
         .sheet(item: $checkInSession, onDismiss: showNextCheckIn) { session in
             PostSwimCheckInView(session: session) {
@@ -82,7 +87,7 @@ struct ContentView: View {
     }
 
     private func showNextCheckIn() {
-        guard checkInSession == nil, let id = importer.pendingCheckIns.first else { return }
+        guard didOnboard, checkInSession == nil, let id = importer.pendingCheckIns.first else { return }
         if let session = modelContext.model(for: id) as? SwimSession {
             checkInSession = session
         } else {
