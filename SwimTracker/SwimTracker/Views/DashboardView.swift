@@ -389,8 +389,13 @@ struct DashboardView: View {
                         Text("Longest Continuous")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        Text("--")
+                        Text(longestContinuousSwim > 0 ? "\(Int(longestContinuousSwim))yd" : "--")
                             .font(.subheadline.bold())
+                        if longestContinuousSwim > 0 {
+                            Text("your estimate")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
                 VStack(spacing: 4) {

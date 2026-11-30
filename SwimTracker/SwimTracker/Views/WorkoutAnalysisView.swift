@@ -42,6 +42,11 @@ struct WorkoutAnalysisView: View {
                     // Performance Score Gauge
                     performanceScoreSection
 
+                    // How the swim matched the plan
+                    if analysis.planCompletionLabel != nil || analysis.continuousMinutes != nil {
+                        planSection
+                    }
+
                     // Quick Trends
                     trendsSection
 
@@ -57,6 +62,7 @@ struct WorkoutAnalysisView: View {
                 }
                 .padding()
             }
+            .background(Color(.systemGroupedBackground))
             .navigationTitle("Workout Analysis")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -97,15 +103,43 @@ struct WorkoutAnalysisView: View {
                 }
             }
 
-            Text("Performance Score")
+            Text(analysis.planCompletion == nil ? "Performance Score" : "Score Against the Plan")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
         .padding()
         .frame(maxWidth: .infinity)
-        .background(Color(.systemBackground))
+        .background(Color(.secondarySystemGroupedBackground))
         .clipShape(RoundedRectangle(cornerRadius: 16))
-        .shadow(color: .black.opacity(0.08), radius: 8, y: 2)
+    }
+
+    // MARK: - Plan
+
+    private var planSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let label = analysis.planCompletionLabel {
+                Label(label, systemImage: analysis.planCompletion == "unplanned" ? "calendar.badge.questionmark" : "checkmark.circle.fill")
+                    .font(.headline)
+                    .foregroundStyle(analysis.planCompletion == "partial" ? .orange : .green)
+            }
+            if let summary = analysis.planSummary, !summary.isEmpty {
+                Text(summary)
+                    .font(.subheadline)
+            }
+            HStack(spacing: 24) {
+                if let mins = analysis.continuousMinutes {
+                    LabeledContent("Longest continuous", value: formatMinutes(mins) + " min")
+                }
+                if let rest = analysis.restMinutes {
+                    LabeledContent("Rest", value: formatMinutes(rest) + " min")
+                }
+            }
+            .font(.subheadline)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding()
+        .background(Color(.secondarySystemGroupedBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     // MARK: - Trends
@@ -150,9 +184,8 @@ struct WorkoutAnalysisView: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
         .padding(.horizontal, 4)
-        .background(Color(.systemBackground))
+        .background(Color(.secondarySystemGroupedBackground))
         .clipShape(RoundedRectangle(cornerRadius: 12))
-        .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
     }
 
     // MARK: - Insights
@@ -176,9 +209,8 @@ struct WorkoutAnalysisView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
-        .background(Color(.systemBackground))
+        .background(Color(.secondarySystemGroupedBackground))
         .clipShape(RoundedRectangle(cornerRadius: 16))
-        .shadow(color: .black.opacity(0.08), radius: 8, y: 2)
     }
 
     // MARK: - Recommendation
@@ -196,7 +228,6 @@ struct WorkoutAnalysisView: View {
         .padding()
         .background(.orange.opacity(0.1))
         .clipShape(RoundedRectangle(cornerRadius: 16))
-        .shadow(color: .black.opacity(0.08), radius: 8, y: 2)
     }
 
     // MARK: - Trend Helpers
