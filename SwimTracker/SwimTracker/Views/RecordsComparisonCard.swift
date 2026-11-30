@@ -18,7 +18,7 @@ struct RecordsComparisonCard: View {
                     ForEach(comparison.totals) { gridRow($0) }
                 }
             }
-            Text("Best paces count only non-stop efforts of at least that distance from Apple Watch lengths. Lengths that look like a detection glitch (a different length, under 1:00/100 yd, or far faster than the rest of the swim) are left out.")
+            Text("Paces are per 100 yd. Fastest 100/500/1,000 count only non-stop efforts of at least that distance from Apple Watch lengths, leaving out lengths that look like a detection glitch (a different length, under 1:00/100 yd, or far faster than the rest of the swim). Best swim pace is a whole swim of 500 yd or more; average pace includes rests.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

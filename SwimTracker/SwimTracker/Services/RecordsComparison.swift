@@ -123,14 +123,14 @@ struct RecordsComparison {
             row("Longest continuous", lowerIsBetter: false, hint: "No swims", format: { "\(Int($0).formatted()) yd" }) { list in
                 list.filter { $0.longest > 0 }.max { $0.longest < $1.longest }.map { ($0.longest, $0.date) }
             },
-            row("Fastest 100 /100 yd", lowerIsBetter: true, hint: "Needs Watch laps", format: paceFormat, fastest(100)),
-            row("Fastest 500 /100 yd", lowerIsBetter: true, hint: "Needs 500 yd non-stop", format: paceFormat, fastest(500)),
-            row("Fastest 1,000 /100 yd", lowerIsBetter: true, hint: "Needs 1,000 yd non-stop", format: paceFormat, fastest(1000)),
+            row("Fastest 100", lowerIsBetter: true, hint: "Needs Watch laps", format: paceFormat, fastest(100)),
+            row("Fastest 500", lowerIsBetter: true, hint: "None non-stop", format: paceFormat, fastest(500)),
+            row("Fastest 1,000", lowerIsBetter: true, hint: "None non-stop", format: paceFormat, fastest(1000)),
         ]
         records.append(row("Biggest swim", lowerIsBetter: false, hint: "No swims", format: { "\(Int($0).formatted()) yd" }) { list in
             list.max { $0.distance < $1.distance }.map { ($0.distance, $0.date) }
         })
-        records.append(row("Best whole-swim pace /100 yd", lowerIsBetter: true, hint: "Needs a 500 yd+ swim", format: paceFormat) { list in
+        records.append(row("Best swim pace", lowerIsBetter: true, hint: "No 500+ swim", format: paceFormat) { list in
             list.filter { $0.distance >= 500 && $0.minutes > 0 }
                 .map { ($0.minutes * 60 / $0.distance * 100, $0.date) }
                 .filter { $0.0 >= BestEfforts.fastestPlausibleSecondsPer100 }
@@ -159,7 +159,7 @@ struct RecordsComparison {
             total("Hours", { String(format: "%.1f", $0) }) { $0.reduce(0) { $0 + $1.minutes } / 60 },
             total("Weeks kept", { "\(Int($0))" }, kept),
             total("Average swim", { "\(Int($0).formatted()) yd" }) { $0.isEmpty ? 0 : $0.reduce(0) { $0 + $1.distance } / Double($0.count) },
-            Row(title: "Average pace /100 yd (incl. rests)", cells: windows.map { list in
+            Row(title: "Average pace", cells: windows.map { list in
                 let yd = list.reduce(0) { $0 + $1.distance }, mins = list.reduce(0) { $0 + $1.minutes }
                 guard yd > 0, mins > 0 else { return Cell(value: nil, text: "–", date: nil, marker: nil) }
                 let secs = mins * 60 / yd * 100

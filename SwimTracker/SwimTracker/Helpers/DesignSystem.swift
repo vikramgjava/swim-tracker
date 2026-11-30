@@ -124,7 +124,8 @@ struct ChartLegend: View {
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 14) { ForEach(items) { entry($0) } }
-            VStack(alignment: .leading, spacing: 4) { ForEach(items) { entry($0) } }
+            LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)],
+                      alignment: .leading, spacing: 4) { ForEach(items) { entry($0) } }
         }
         .accessibilityElement(children: .combine)
     }
