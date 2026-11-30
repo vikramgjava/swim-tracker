@@ -161,7 +161,7 @@ enum WeekPlanner {
                 shortVersion: "\(r(100)) easy, then as many \(rep)s as fit in 15 minutes with 25 s rest, \(r(50)) easy.",
                 notes: "Pick a pace you could hold for all of them. Even beats fast.")
         case .long where testWeek:
-            let target = r(min(level * 1.2, 3600))
+            let target = r(max(level, min(level * 1.2, 3600)))
             return PlannedSwim(
                 date: date, kind: .long, title: "\(testPrefix)longest continuous", focus: "Long swim",
                 effort: "5-6/10", skill: "Relaxed, steady breathing",

@@ -21,6 +21,7 @@ enum ClaudeBridge {
         let notes = try context.fetch(FetchDescriptor<CoachNote>(sortBy: [SortDescriptor(\.createdAt)]))
         let iso = CoachPromptBuilder.iso
         let stamp = ISO8601DateFormatter()
+        stamp.timeZone = .current // local times with offset, so a 6 pm swim stays on its own day
         let snapshot = ProgressSnapshot.make(sessions: sessions.map(SessionPoint.init), workouts: workouts.map(WorkoutPoint.init),
                                              profile: profile, phases: phases.map(\.snapshot), today: now)
 
@@ -60,7 +61,7 @@ enum ClaudeBridge {
             },
             "sessions": sessions.map { s in
                 var d: [String: Any] = [
-                    "date": stamp.string(from: s.date), "distanceYards": Int(s.distance), "minutes": Int(s.duration),
+                    "date": stamp.string(from: s.date), "day": iso(s.date), "distanceYards": Int(s.distance), "minutes": Int(s.duration),
                     "effort": s.difficulty, "longestContinuousYards": Int(s.longestContinuousDistance),
                     "openWater": s.isOpenWaterSwim, "timedTest": s.isTimeTrial ?? false,
                     "stopReasons": StopReason.parse(s.stopReason).map(\.rawValue).sorted(), "notes": s.notes,
@@ -105,6 +106,14 @@ enum ClaudeBridge {
         var phaseSpecs: [PhaseSpec]?
         var replaceFuture: Bool
         var note: String?
+
+        /// From the first planned day to the end of the last one.
+        var dateRange: Range<Date>? {
+            let cal = Calendar.current
+            guard let first = workouts.map(\.scheduledDate).min(), let last = workouts.map(\.scheduledDate).max(),
+                  let end = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: last)) else { return nil }
+            return cal.startOfDay(for: first)..<end
+        }
     }
 
     enum ImportError: LocalizedError {
@@ -136,15 +145,16 @@ enum ClaudeBridge {
             }
         }
         return PlanPreview(workouts: workouts, phaseNames: names, phaseSpecs: specs,
-                           replaceFuture: (root["replaceFutureWorkouts"] as? Bool) ?? true, note: root["note"] as? String)
+                           replaceFuture: (root["replaceFutureWorkouts"] as? Bool) ?? true, note: (root["note"] as? String).map { String($0.prefix(500)) })
     }
 
     /// Applies a previewed plan: replaces future not-done workouts (if asked) and updates phases.
     @MainActor
     static func apply(_ preview: PlanPreview, context: ModelContext, today: Date = .now) throws {
-        if preview.replaceFuture && !preview.workouts.isEmpty {
-            let start = Calendar.current.startOfDay(for: today)
-            for w in try context.fetch(FetchDescriptor<Workout>(predicate: #Predicate { !$0.isCompleted && $0.scheduledDate >= start })) {
+        if preview.replaceFuture, let range = preview.dateRange {
+            // Only the days the plan covers are replaced; workouts outside that range are kept.
+            let start = range.lowerBound, end = range.upperBound
+            for w in try context.fetch(FetchDescriptor<Workout>(predicate: #Predicate { !$0.isCompleted && $0.scheduledDate >= start && $0.scheduledDate < end })) {
                 context.delete(w)
             }
         }
@@ -217,10 +227,12 @@ struct ClaudeBridgeSection: View {
         .sheet(isPresented: Binding(get: { preview != nil }, set: { if !$0 { preview = nil } })) {
             if let preview {
                 PlanImportPreview(preview: preview) {
+                    // Clear first so a second tap during the dismiss animation can't apply twice.
+                    guard let toApply = self.preview else { return }
+                    self.preview = nil
                     do {
-                        try ClaudeBridge.apply(preview, context: modelContext)
+                        try ClaudeBridge.apply(toApply, context: modelContext)
                         Haptics.success()
-                        self.preview = nil
                     } catch {
                         self.error = error.localizedDescription
                     }
@@ -251,7 +263,11 @@ struct PlanImportPreview: View {
                 } header: {
                     Text("\(preview.workouts.count) workout\(preview.workouts.count == 1 ? "" : "s")")
                 } footer: {
-                    Text(preview.replaceFuture ? "These replace your future, not-yet-done workouts." : "These are added alongside your current plan.")
+                    if preview.replaceFuture, let r = preview.dateRange {
+                        Text("These replace your not-yet-done workouts from \(r.lowerBound.formatted(.dateTime.month(.abbreviated).day())) to \(r.upperBound.addingTimeInterval(-1).formatted(.dateTime.month(.abbreviated).day())). Other days are kept.")
+                    } else {
+                        Text("These are added alongside your current plan.")
+                    }
                 }
                 if !preview.phaseNames.isEmpty {
                     Section("Season plan changes") {

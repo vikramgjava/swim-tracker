@@ -76,6 +76,17 @@ final class AnthropicService {
     /// Injectable for tests.
     var urlSession: URLSession = .shared
 
+    static func friendly(_ error: URLError) -> AnthropicError {
+        switch error.code {
+        case .notConnectedToInternet, .networkConnectionLost, .cannotFindHost, .cannotConnectToHost, .dataNotAllowed:
+            return .apiError("You're offline. The plan and Life happens buttons still work; ask again when you're connected.")
+        case .timedOut:
+            return .apiError("The coach took too long to answer. Try again.")
+        default:
+            return .apiError("Couldn't reach the coach (\(error.localizedDescription)).")
+        }
+    }
+
     static func friendlyMessage(status: Int, detail: String?) -> String {
         switch status {
         case 401, 403: return "Your API key was rejected. Check it in Settings → Coach."
@@ -298,10 +309,7 @@ final class AnthropicService {
         do {
             (bytes, response) = try await urlSession.bytes(for: request)
         } catch let error as URLError {
-            if error.code == .notConnectedToInternet || error.code == .networkConnectionLost || error.code == .cannotConnectToHost {
-                throw AnthropicError.apiError("You're offline. The plan and Life happens buttons still work; ask again when you're connected.")
-            }
-            throw AnthropicError.apiError("Couldn't reach the coach (\(error.localizedDescription)).")
+            throw Self.friendly(error)
         }
         guard let http = response as? HTTPURLResponse else { throw AnthropicError.invalidResponse }
         if http.statusCode != 200 {
@@ -313,14 +321,18 @@ final class AnthropicService {
         }
 
         var assembler = StreamAssembler()
-        for try await line in bytes.lines {
-            guard line.hasPrefix("data:") else { continue }
-            let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
-            guard let data = payload.data(using: .utf8),
-                  let event = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { throw AnthropicError.parseError }
-            try assembler.consume(event)
-            let preview = assembler.preview
-            if preview != streamingPreview { streamingPreview = preview }
+        do {
+            for try await line in bytes.lines {
+                guard line.hasPrefix("data:") else { continue }
+                let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
+                guard let data = payload.data(using: .utf8),
+                      let event = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { throw AnthropicError.parseError }
+                try assembler.consume(event)
+                let preview = assembler.preview
+                if preview != streamingPreview { streamingPreview = preview }
+            }
+        } catch let error as URLError {
+            throw Self.friendly(error)
         }
         guard let message = assembler.message else { throw AnthropicError.parseError }
         return message
@@ -524,7 +536,7 @@ final class AnthropicService {
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: startOfToday) ?? startOfToday
 
         var parsed: [Workout] = []
-        for data in workoutsArray {
+        for data in workoutsArray.prefix(60) {
             guard let title = data["title"] as? String,
                   let focus = data["focus"] as? String,
                   let setsArray = data["sets"] as? [[String: Any]] else { continue }
@@ -541,8 +553,8 @@ final class AnthropicService {
                 guard let type = s["type"] as? String,
                       let reps = intValue(s["reps"]),
                       let distance = intValue(s["distance"]) else { return nil }
-                return WorkoutSet(type: type, reps: max(reps, 1), distance: max(distance, 0),
-                                  rest: intValue(s["rest"]) ?? 0, instructions: s["instructions"] as? String ?? "")
+                return WorkoutSet(type: String(type.prefix(40)), reps: min(max(reps, 1), 200), distance: min(max(distance, 0), 10_000),
+                                  rest: min(max(intValue(s["rest"]) ?? 0, 0), 600), instructions: String((s["instructions"] as? String ?? "").prefix(500)))
             }
             let computedTotal = sets.reduce(0) { $0 + $1.reps * $1.distance }
 
@@ -566,10 +578,11 @@ final class AnthropicService {
         return parsed.sorted { $0.scheduledDate < $1.scheduledDate }
     }
 
+    /// Whole numbers from model output or a plan file, refusing anything non-finite or absurdly large.
     private static func intValue(_ any: Any?) -> Int? {
-        if let i = any as? Int { return i }
-        if let d = any as? Double { return Int(d) }
-        if let s = any as? String { return Int(s) }
+        if let i = any as? Int { return (-1_000_000...1_000_000).contains(i) ? i : nil }
+        if let d = any as? Double, d.isFinite, abs(d) <= 1_000_000 { return Int(d) }
+        if let s = any as? String, let i = Int(s), abs(i) <= 1_000_000 { return i }
         return nil
     }
 
@@ -843,7 +856,8 @@ struct StreamAssembler {
                 } else if let data = json.data(using: .utf8), let input = try? JSONSerialization.jsonObject(with: data) {
                     blocks[index]["input"] = input
                 } else {
-                    throw AnthropicError.parseError
+                    // Unfinished input (e.g. cut off at max_tokens): keep the block empty and let stop_reason decide.
+                    blocks[index]["input"] = [String: Any]()
                 }
                 partialJSON[index] = nil
             }

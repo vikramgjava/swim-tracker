@@ -48,7 +48,12 @@ def parse_date(s):
 
 
 def day(s):
+    # Dates carry the phone's local offset, so .date() is the local calendar day.
     return parse_date(s).date()
+
+
+def session_day(sess):
+    return dt.date.fromisoformat(sess["day"]) if sess.get("day") else day(sess["date"])
 
 
 def week_start(d):
@@ -69,7 +74,7 @@ def tool_sessions(args):
     d = load_export()
     start = dt.date.fromisoformat(args["from"]) if args.get("from") else dt.date.min
     end = dt.date.fromisoformat(args["to"]) if args.get("to") else dt.date.max
-    out = [s for s in d["sessions"] if start <= day(s["date"]) <= end]
+    out = [s for s in d["sessions"] if start <= session_day(s) <= end]
     if not args.get("include_sets", False):
         out = [{k: v for k, v in s.items() if k != "sets"} for s in out]
     return {"count": len(out), "sessions": out}
@@ -78,7 +83,7 @@ def tool_sessions(args):
 def weekly(d, weeks):
     buckets = {}
     for s in d["sessions"]:
-        buckets.setdefault(week_start(day(s["date"])), []).append(s)
+        buckets.setdefault(week_start(session_day(s)), []).append(s)
     rule = d["profile"].get("keptWeekRule", "2 swims of 20+ minutes").split()
     need, minutes = int(rule[0]), int(rule[3].rstrip("+"))
     this = week_start(dt.date.today())
@@ -191,10 +196,14 @@ def tool_write_plan(args):
     }
     folder = os.path.expanduser(os.environ.get("SWIM_PLAN_DIR") or os.path.dirname(export_path()))
     os.makedirs(folder, exist_ok=True)
-    name = args.get("file_name") or f"swimtracker-plan-{dt.date.today().isoformat()}.json"
-    if not name.endswith(".json") or "/" in name:
-        return {"written": False, "problems": ["file_name must be a plain name ending in .json"]}
-    path = os.path.join(folder, name)
+    name = str(args.get("file_name") or f"swimtracker-plan-{dt.date.today().isoformat()}.json")
+    if (not name.endswith(".json") or "/" in name or "\\" in name or name.startswith(".")
+            or name == os.path.basename(export_path())):
+        return {"written": False, "problems": ["file_name must be a plain name ending in .json, not the export file"]}
+    base, path, n = name[:-5], os.path.join(folder, name), 2
+    while os.path.exists(path):  # never overwrite an earlier plan
+        path = os.path.join(folder, f"{base}-{n}.json")
+        n += 1
     with open(path, "w", encoding="utf-8") as f:
         json.dump(plan, f, indent=2)
     return {"written": True, "path": path, "workouts": len(workouts),
@@ -249,6 +258,9 @@ def respond(id_, result=None, error=None):
 
 
 def handle(req):
+    if not isinstance(req, dict):
+        respond(None, error={"code": -32600, "message": "Invalid request (batches are not supported)"})
+        return
     method = req.get("method")
     id_ = req.get("id")
     if method == "initialize":
@@ -260,8 +272,12 @@ def handle(req):
     elif method == "tools/list":
         respond(id_, {"tools": [{"name": n, "description": d, "inputSchema": s} for n, (_, d, s) in TOOLS.items()]})
     elif method == "tools/call":
-        name = req.get("params", {}).get("name")
-        args = req.get("params", {}).get("arguments") or {}
+        params = req.get("params") or {}
+        name = params.get("name") if isinstance(params, dict) else None
+        args = (params.get("arguments") if isinstance(params, dict) else None) or {}
+        if not isinstance(args, dict):
+            respond(id_, error={"code": -32602, "message": "arguments must be an object"})
+            return
         if name not in TOOLS:
             respond(id_, error={"code": -32602, "message": f"Unknown tool {name}"})
             return
@@ -280,9 +296,14 @@ def main():
         if not line:
             continue
         try:
-            handle(json.loads(line))
+            req = json.loads(line)
         except json.JSONDecodeError:
             respond(None, error={"code": -32700, "message": "Parse error"})
+            continue
+        try:
+            handle(req)
+        except Exception as e:  # never let one bad request stop the server
+            respond(req.get("id") if isinstance(req, dict) else None, error={"code": -32603, "message": f"Internal error: {e}"})
 
 
 if __name__ == "__main__":

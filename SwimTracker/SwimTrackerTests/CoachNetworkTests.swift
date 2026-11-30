@@ -203,4 +203,20 @@ final class CoachNetworkTests: XCTestCase {
         XCTAssertEqual(StreamAssembler.partialArray(after: "bullets", in: #"{"headline":"x","bullets":["one","tw"#), ["one", "tw"])
         XCTAssertNil(StreamAssembler.partialString(after: "headline", in: #"{"bul"#))
     }
+
+    func testStreamCutAtMaxTokensDoesNotRetryOrAct() async throws {
+        service.useStreaming = true
+        let events: [[String: Any]] = [
+            ["type": "message_start", "message": [:] as [String: Any]],
+            ["type": "content_block_start", "index": 0, "content_block": ["type": "tool_use", "id": "t1", "name": "update_workouts", "input": [:] as [String: Any]]],
+            ["type": "content_block_delta", "index": 0, "delta": ["type": "input_json_delta", "partial_json": #"{"workouts": [{"title": "Tech"#]],
+            ["type": "content_block_stop", "index": 0],
+            ["type": "message_delta", "delta": ["stop_reason": "max_tokens"]],
+            ["type": "message_stop"]
+        ]
+        MockAPI.responses = [(200, sse(events))]
+        do { _ = try await send(); XCTFail("expected cut-off error") } catch { XCTAssertTrue(error.localizedDescription.contains("cut off")) }
+        XCTAssertEqual(MockAPI.requests.count, 1, "no silent retry")
+        XCTAssertTrue(service.proposedWorkouts.isEmpty)
+    }
 }

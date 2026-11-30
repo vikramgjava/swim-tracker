@@ -288,7 +288,7 @@ struct DashboardView: View {
     private var trendTiles: some View {
         let series = WeeklySeries.make(sessions: Array(sessions))
         if series.swims.compactMap({ $0 }).count < 2 {
-            Label("Trends appear after two weeks with swims. Week one is about turning up.", systemImage: "chart.line.uptrend.xyaxis")
+            Label("Trends appear once two weeks in the last 12 have swims.", systemImage: "chart.line.uptrend.xyaxis")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
