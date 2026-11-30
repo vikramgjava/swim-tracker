@@ -37,6 +37,14 @@ in the working tree and kept out of every commit (commits use HEAD's pbxproj plu
 - Screens walked in the simulator in light, dark and accessibility-large text with demo data.
 
 ## Later builds (newest first; install the newest)
+- **3.2 (202611300726), 07:31 PT, tag build-0726 — recommended.** Statistics extras: best pace by distance, threshold
+  pace from tests (sets plan targets), race-pace readiness, compare with a similar swim, when you swim, analyses link.
+- 3.2 (202611300709), 07:14 PT, tag build-0709. Coach answers finish while the app is suspended (background
+  URLSession hand-off, tool chains across wakes, notification).
+- 3.2 (202611300657), 07:00 PT, tag build-0657. Coach rebuilt as a persistent timeline (app-level service, retry,
+  badge, Markdown, archived old chats, rich answers with Apply/Undo).
+- 3.2 (202611300639), 06:43 PT, tag build-0639. Polish pass, heart rate, records comparison, Monthly Progress and
+  swim grid back, appearance setting, restored cut items (see WHAT_CHANGED_FROM_MAIN.md), week one at 350 yd.
 - **3.2 (202611300251), 02:53 PT, commit 5de0c04 (tag build-0251) — recommended.** Adds NOAA bay conditions,
   no test swims right after missed weeks, edge-case season simulations, screen gallery. If anything looks
   wrong, 202611300224 (tag stable-0224) is the fallback.
