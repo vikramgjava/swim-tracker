@@ -69,6 +69,7 @@ final class SwimSession {
     var isOpenWater: Bool? // nil = unknown/legacy (treated as pool)
     var waterTemperatureF: Double? // °F, from Apple Watch or entered by hand
     var locationName: String? // optional, e.g. "Aquatic Park"
+    var isTimeTrial: Bool? // a timed test swim (e.g. 1,000 yd for time)
 
     /// Longest continuous swim distance (no rest). Uses detailed set data if available, falls back to total session distance.
     var longestContinuousDistance: Double {

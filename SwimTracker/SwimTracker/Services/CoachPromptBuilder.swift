@@ -8,6 +8,7 @@ struct CoachContext {
     var metrics: TrainingMetrics
     var today: Date = .now
     var strengthSessions: [StrengthSession] = []
+    var timeTrials: [(date: Date, distance: Double, minutes: Double)] = []
 }
 
 struct CoachNoteSnapshot {
@@ -110,6 +111,9 @@ enum CoachPromptBuilder {
             if let last = c.strengthSessions.map(\.date).max() { s += ", last on \(iso(last))" }
             s += "\n"
         }
+        for t in c.timeTrials.suffix(3) {
+            s += "- Timed test \(iso(t.date)): \(Int(t.distance)) yd in \(formatMinutes(t.minutes)) (\(formatPace(t.minutes / (t.distance / 100)))/100yd)\n"
+        }
         s += "- Missed-week rule result: \(m.advice.summary)"
         if let sug = m.suggestedLongSwim { s += " Suggested long swim: about \(Int(sug)) yd." }
         s += "\n\n"
@@ -135,6 +139,7 @@ enum CoachPromptBuilder {
         - Be honest when the event date is at risk and re-plan (use update_season_plan) rather than cramming.
         - If the athlete mentions pain (especially shoulder), tell them to back off and see a professional if it persists, and save a coach note.
         - Never suggest swimming open water alone. Open water and cold acclimatisation start in the Build phase, always supervised or with a group.
+        - From the Base phase, suggest a timed test swim (e.g. 1,000 yd steady, logged as "Timed test swim") every 6-8 weeks to measure progress against the cut-off pace.
         - Taper in the final 10-14 days.
         - Keep replies short and conversational. Use plain text, no markdown tables.
 

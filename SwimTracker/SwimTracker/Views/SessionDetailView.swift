@@ -143,6 +143,9 @@ struct SessionDetailView: View {
                 Label(session.isOpenWaterSwim ? "Open water" : "Pool",
                       systemImage: session.isOpenWaterSwim ? "water.waves" : "figure.pool.swim")
             }
+            if session.isTimeTrial == true {
+                LabeledContent("Type") { Label("Timed test", systemImage: "stopwatch") }
+            }
             if let temp = session.waterTemperatureF {
                 LabeledContent("Water temperature", value: "\(Int(temp.rounded()))°F")
             }

@@ -14,6 +14,7 @@ struct LogSwimView: View {
     @State private var reasons: Set<StopReason> = []
     @State private var isOpenWater = false
     @State private var waterTemp: Int?
+    @State private var isTimeTrial = false
     @State private var saveError: String?
 
     var body: some View {
@@ -24,6 +25,12 @@ struct LogSwimView: View {
                     NumberRow(title: "Distance", value: $distance, unit: "yd", step: 25, range: 25...20_000)
                     NumberRow(title: "Time", value: $duration, unit: "min", step: 5, range: 1...600)
                     OptionalNumberRow(title: "Longest without stopping", value: $longestContinuous, unit: "yd", placeholder: "Optional")
+                }
+
+                Section {
+                    Toggle("Timed test swim", isOn: $isTimeTrial)
+                } footer: {
+                    Text("Swim a set distance (for example 1,000 yd) as steadily as you can, without stopping. Repeat every 6–8 weeks to see real progress; it also sharpens the mile-time projection.")
                 }
 
                 Section {
@@ -88,6 +95,12 @@ struct LogSwimView: View {
         )
         session.stopReason = StopReason.encode(reasons)
         session.isOpenWater = isOpenWater
+        session.isTimeTrial = isTimeTrial ? true : nil
+        if isTimeTrial, detail == nil {
+            // A test is one continuous swim.
+            session.detailedData = WorkoutDetailedData(sets: [], totalDistance: Double(distance), totalDuration: Double(duration) * 60,
+                                                       longestContinuousDistance: Double(distance))
+        }
         session.waterTemperatureF = isOpenWater ? waterTemp.map(Double.init) : nil
         modelContext.insert(session)
         if let planned = Workout.find(idString: session.workoutId, in: modelContext) {

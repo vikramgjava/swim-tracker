@@ -580,7 +580,9 @@ struct ChatView: View {
             phases: phases.map(\.snapshot),
             notes: coachNotes.map { CoachNoteSnapshot(text: $0.text, category: $0.category, createdAt: $0.createdAt) },
             metrics: TrainingMetrics.compute(swimSessions: Array(sessions), workouts: allWorkouts, profile: profile),
-            strengthSessions: StrengthStore.shared.sessions
+            strengthSessions: StrengthStore.shared.sessions,
+            timeTrials: sessions.filter { $0.isTimeTrial == true }.sorted { $0.date < $1.date }
+                .map { (date: $0.date, distance: $0.distance, minutes: $0.duration) }
         )
     }
 

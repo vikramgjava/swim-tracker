@@ -15,6 +15,7 @@ struct ChartSwim: Identifiable {
     let reasons: Set<StopReason>
     let isOpenWater: Bool
     let waterTempF: Double?
+    var isTimeTrial: Bool = false
 
     @MainActor
     static func build(from sessions: [SwimSession]) -> [ChartSwim] {
@@ -39,7 +40,8 @@ struct ChartSwim: Identifiable {
                 setPacesWithHR: paced,
                 reasons: StopReason.parse(s.stopReason),
                 isOpenWater: s.isOpenWaterSwim,
-                waterTempF: s.waterTemperatureF
+                waterTempF: s.waterTemperatureF,
+                isTimeTrial: s.isTimeTrial ?? false
             )
         }
     }
@@ -308,11 +310,13 @@ struct MileProjectionChart: View {
             }
             .sorted { $0.id < $1.id }
             .suffix(26)
+        let trials: [Point] = swims.filter { $0.isTimeTrial && $0.distance > 0 && $0.minutes > 0 }
+            .map { Point(id: $0.date, minutes: Self.projectedMileMinutes(pacePer100: $0.minutes / ($0.distance / 100))) }
         let cutoff = profile.qualifyingMinutesPerMile
-        if weekly.isEmpty {
+        if weekly.isEmpty && trials.isEmpty {
             emptyNote("Needs Apple Watch swims with a continuous set of 200 yd or more.")
         } else {
-            let latest = weekly.last!.minutes
+            let latest = (trials.last ?? weekly.last)!.minutes
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(formatMinutes(latest))
@@ -333,6 +337,12 @@ struct MileProjectionChart: View {
                             .foregroundStyle(.indigo)
                             .symbolSize(20)
                     }
+                    ForEach(trials) { p in
+                        PointMark(x: .value("Week", p.id), y: .value("Minutes", p.minutes))
+                            .symbol(.diamond)
+                            .symbolSize(80)
+                            .foregroundStyle(.orange)
+                    }
                     RuleMark(y: .value("Cut-off", cutoff))
                         .foregroundStyle(.red.opacity(0.7))
                         .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
@@ -347,7 +357,7 @@ struct MileProjectionChart: View {
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 .accessibilityLabel("Projected mile time each week against the \(Int(cutoff)) minute cut-off")
                 .accessibilityValue("Latest \(formatMinutes(latest))")
-                chartCaption("Estimated from the pace of your longest continuous swim each week, plus 6% for the longer distance. Currents in the bay change this a lot; treat it as a trend. Cut-off is a setting — confirm it with the event.")
+                chartCaption("Estimated from the pace of your longest continuous swim each week (orange diamonds: timed test swims), plus 6% for the longer distance. Currents in the bay change this a lot; treat it as a trend. Cut-off is a setting — confirm it with the event.")
             }
         }
     }
