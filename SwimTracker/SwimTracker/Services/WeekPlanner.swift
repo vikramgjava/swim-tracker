@@ -60,7 +60,9 @@ enum WeekPlanner {
         let longDay = longSwimDay(days: days, profile: profile)
         let pool = profile.poolLength
 
-        let level = max(currentLevel ?? profile.currentLongestOverride ?? 300, 100)
+        // Past the goal there's no need to keep growing: cap planning at 110% of the goal distance.
+        let cap = max(profile.goalDistance * 1.1, 400)
+        let level = min(max(currentLevel ?? profile.currentLongestOverride ?? 300, 100), cap)
         let returning = !metrics.currentLongestIsFromLog || (metrics.daysSinceLastSwim ?? 999) >= 28
         let shortSessions = returning || phase == .rebuild
 
@@ -76,7 +78,7 @@ enum WeekPlanner {
                 }
             }
             if phase == .taper { t = min(t, profile.goalDistance * 0.5) }
-            return round(t, to: pool)
+            return round(min(t, cap), to: pool)
         }
 
         var out: [PlannedSwim] = []
@@ -148,7 +150,7 @@ enum WeekPlanner {
                 return variedSteady(date: date, level: level, warm: warm, cool: cool, format: week % 5, lighter: lighter, r: r)
             }
             let rep = returning ? r(50) : (level >= 800 ? r(200) : (level >= 400 ? r(150) : r(100)))
-            let total = returning ? Double(r(400)) : max(level * (lighter ? 0.9 : 1.2), 400)
+            let total = returning ? Double(r(400)) : min(max(level * (lighter ? 0.9 : 1.2), 400), 2400)
             let reps = max(Int((total / Double(rep)).rounded()), 3)
             return PlannedSwim(
                 date: date, kind: .steady, title: "Steady intervals", focus: "Steady intervals",
@@ -159,7 +161,7 @@ enum WeekPlanner {
                 shortVersion: "\(r(100)) easy, then as many \(rep)s as fit in 15 minutes with 25 s rest, \(r(50)) easy.",
                 notes: "Pick a pace you could hold for all of them. Even beats fast.")
         case .long where testWeek:
-            let target = r(level * 1.2)
+            let target = r(min(level * 1.2, 3600))
             return PlannedSwim(
                 date: date, kind: .long, title: "\(testPrefix)longest continuous", focus: "Long swim",
                 effort: "5-6/10", skill: "Relaxed, steady breathing",
@@ -201,12 +203,12 @@ enum WeekPlanner {
         case 3:
             title = "Descending rest"
             let rep = r(scale * 100)
-            let reps = max(Int((level * (lighter ? 0.9 : 1.2) / Double(rep)).rounded()), 4)
+            let reps = max(Int((min(level * (lighter ? 0.9 : 1.2), 2400) / Double(rep)).rounded()), 4)
             sets.append(("Main", reps, rep, 30, "Rest 30 s, then 25, 20, 15… as the set goes on"))
             note = "Same distance each time, less rest each time. Stop shortening the rest if form slips."
         default:
             title = "Broken swim"
-            let total = r(level * 0.9)
+            let total = r(min(level * 0.9, 2400))
             sets.append(("Main", 1, total, 0, "Swim it as one piece, but rest 10 s at every \(r(100)) yd"))
             note = "Broken swim: feels like a long swim, with tiny breaks. Next time, drop a break."
         }
