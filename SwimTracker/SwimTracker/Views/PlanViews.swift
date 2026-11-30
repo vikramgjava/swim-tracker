@@ -213,6 +213,10 @@ struct WorkoutDetailView: View {
                 }
                 .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
 
+                if workout.focus.lowercased().contains("open") || workout.sets.contains(where: { $0.type == "Open Water" }) {
+                    BayConditionsCard(day: workout.scheduledDate)
+                }
+
                 if let short = workout.shortVersion {
                     infoCard(title: "Short on time? (~25 min)", systemImage: "bolt.fill", text: short, tint: .orange)
                 }

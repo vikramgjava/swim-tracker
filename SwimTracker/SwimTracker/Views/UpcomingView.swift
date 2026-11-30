@@ -67,6 +67,15 @@ struct UpcomingView: View {
                     }
                 }
 
+                if let phase = SeasonPlanner.currentPhase(in: phases.map(\.snapshot))?.kind,
+                   phase == .build || phase == .openWater || phase == .taper {
+                    Section {
+                        BayConditionsCard()
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                    }
+                }
+
                 Section {
                     Button {
                         confirmRebuild = true

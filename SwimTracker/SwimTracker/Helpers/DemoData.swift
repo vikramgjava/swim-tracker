@@ -69,6 +69,13 @@ enum DemoData {
                             sets: sets, notes: "Skill goal: relaxed breathing\n\n\(Workout.shortVersionPrefix) \(short)")
             context.insert(w)
         }
+        context.insert(ChatMessage(content: "How should my first week back look?", isUser: true, timestamp: .now.addingTimeInterval(-120)))
+        context.insert(ChatMessage(content: CoachReply(
+            headline: "Three short swims, longest 250 yd.",
+            bullets: ["Mon: technique, 6x50 drill with long exhale", "Wed: 8x50 steady, 30 s rest",
+                      "Sat: 250 yd easy without stopping"],
+            detail: "You're coming back after a break, so the aim this week is to finish every swim feeling you could do more. Next week the long swim grows by about 10%.").encoded,
+            isUser: false, timestamp: .now.addingTimeInterval(-100)))
         try? context.save()
     }
 
@@ -92,7 +99,7 @@ enum DemoData {
 
 /// Screens that can be opened at launch for simulator walkthroughs: DEBUG_SCREEN=workout|adjust|checkin|log|knows|chat|onboarding
 enum DebugScreen: String, Identifiable {
-    case workout, adjust, checkin, log, knows, chat, onboarding, importplan
+    case workout, adjust, checkin, log, knows, chat, onboarding, importplan, bay, settings, plan
     var id: String { rawValue }
 }
 
@@ -141,6 +148,9 @@ struct DebugScreenView: View {
         case .chat: ChatView()
         case .onboarding: OnboardingView()
         case .importplan: DebugImportView()
+        case .bay: ScrollView { BayConditionsCard().padding() }.background(Color(.systemGroupedBackground))
+        case .settings: SettingsView()
+        case .plan: NavigationStack { SeasonPlanView() }
         }
     }
 }

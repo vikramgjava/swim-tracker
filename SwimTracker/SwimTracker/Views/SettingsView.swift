@@ -29,6 +29,18 @@ struct SettingsView: View {
                 notesSection
                 healthSection
                 remindersSection
+                Section {
+                    Picker("Water temperature", selection: $store.profile.waterTempStation) {
+                        ForEach(NOAA.temperatureStations) { Text($0.name).tag($0.id) }
+                    }
+                    Picker("Tides", selection: $store.profile.tideStation) {
+                        ForEach(NOAA.tideStations) { Text($0.name).tag($0.id) }
+                    }
+                } header: {
+                    Text("Bay Conditions (NOAA)")
+                } footer: {
+                    Text("Shown on open water days and in the open water phases. Only the station id is sent to NOAA.")
+                }
                 planSection
                 ClaudeBridgeSection()
                 aboutAppSection

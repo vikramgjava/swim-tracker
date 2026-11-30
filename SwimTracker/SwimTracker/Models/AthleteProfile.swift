@@ -56,6 +56,11 @@ struct AthleteProfile: Codable, Equatable {
     var workoutReminderHour: Int
     var weeklyCheckInEnabled: Bool
 
+    // NOAA stations for bay conditions
+    var waterTempStation: String = "9414750"
+    var tideStation: String = "9414290"
+    var currentStation: String = "SFB1201"
+
     static let defaultModel = "claude-opus-5-5"
     /// Earlier default; migrated to the new default unless the user picked something else.
     static let previousDefaultModel = "claude-sonnet-5-5"
@@ -136,6 +141,7 @@ struct AthleteProfile: Codable, Equatable {
         case poolLength, poolUnit, poolLengthChangedAt, swimDaysPerWeek, preferredSwimDays
         case strengthDays, heavyLegDays, minimumWeekSwims, minimumSwimMinutes, currentLongestOverride
         case athleteNotes, aiModel, workoutRemindersEnabled, workoutReminderHour, weeklyCheckInEnabled
+        case waterTempStation, tideStation, currentStation
     }
 
     /// Tolerant decoding: any field missing from an older saved profile falls back to the default.
@@ -164,6 +170,9 @@ struct AthleteProfile: Codable, Equatable {
         workoutRemindersEnabled = (try? c.decodeIfPresent(Bool.self, forKey: .workoutRemindersEnabled)).flatMap { $0 } ?? d.workoutRemindersEnabled
         workoutReminderHour = (try? c.decodeIfPresent(Int.self, forKey: .workoutReminderHour)).flatMap { $0 } ?? d.workoutReminderHour
         weeklyCheckInEnabled = (try? c.decodeIfPresent(Bool.self, forKey: .weeklyCheckInEnabled)).flatMap { $0 } ?? d.weeklyCheckInEnabled
+        waterTempStation = (try? c.decodeIfPresent(String.self, forKey: .waterTempStation)).flatMap { $0 } ?? d.waterTempStation
+        tideStation = (try? c.decodeIfPresent(String.self, forKey: .tideStation)).flatMap { $0 } ?? d.tideStation
+        currentStation = (try? c.decodeIfPresent(String.self, forKey: .currentStation)).flatMap { $0 } ?? d.currentStation
     }
 
     // MARK: - Derived
