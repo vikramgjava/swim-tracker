@@ -65,6 +65,7 @@
 		C09BA3323EDB5A515510D1D3 /* ChartRenderingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A8D9B023DF22A40EDCE652 /* ChartRenderingTests.swift */; };
 		B196F14B17521727C019508A /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B096F14B17521727C019508A /* OnboardingView.swift */; };
 		C07C3DF0110E8DADA86CD070 /* CoachPromptTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FE505BE43AA914F0C61D4B /* CoachPromptTests.swift */; };
+		C0B604E18F5618675A63E849 /* PerformanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C086221A223495FBAB56AFD7 /* PerformanceTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -139,6 +140,7 @@
 		C0A8D9B023DF22A40EDCE652 /* ChartRenderingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartRenderingTests.swift; sourceTree = "<group>"; };
 		B096F14B17521727C019508A /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		C0FE505BE43AA914F0C61D4B /* CoachPromptTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachPromptTests.swift; sourceTree = "<group>"; };
+		C086221A223495FBAB56AFD7 /* PerformanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerformanceTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -280,6 +282,7 @@
 		C0DB0F6F37EBEB6EA0948912 /* SwimTrackerTests */ = {
 			isa = PBXGroup;
 			children = (
+				C086221A223495FBAB56AFD7 /* PerformanceTests.swift */,
 				C0FE505BE43AA914F0C61D4B /* CoachPromptTests.swift */,
 				C0A8D9B023DF22A40EDCE652 /* ChartRenderingTests.swift */,
 				C0F9BC00BE050F63C86DE5EB /* KeychainMigrationTests.swift */,
@@ -447,6 +450,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C0B604E18F5618675A63E849 /* PerformanceTests.swift in Sources */,
 				C07C3DF0110E8DADA86CD070 /* CoachPromptTests.swift in Sources */,
 				C09BA3323EDB5A515510D1D3 /* ChartRenderingTests.swift in Sources */,
 				C0131463F2EB8E8B50A44C6D /* KeychainMigrationTests.swift in Sources */,
