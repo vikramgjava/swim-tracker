@@ -15,9 +15,9 @@ enum AnthropicError: LocalizedError {
         case .apiError(let message):
             return message
         case .invalidResponse:
-            return "Invalid response from server."
+            return "No answer from the coach. Try again."
         case .parseError:
-            return "Failed to parse response."
+            return "The coach's answer came back garbled. Try again."
         }
     }
 }
@@ -69,6 +69,19 @@ final class AnthropicService {
     private let log = Logger(subsystem: "com.vikramgjava.swimtracker", category: "Coach")
     private let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
     private let maxToolRounds = 4
+    /// Injectable for tests.
+    var urlSession: URLSession = .shared
+
+    static func friendlyMessage(status: Int, detail: String?) -> String {
+        switch status {
+        case 401, 403: return "Your API key was rejected. Check it in Settings → Coach."
+        case 404: return "The coach model wasn't found. Pick a model in Settings → Coach."
+        case 400: return "The coach couldn't read that request\(detail.map { ": \($0)" } ?? ".")"
+        case 429: return "Too many requests right now. Wait a minute and try again."
+        case 500...599: return "The coach service is busy. Try again in a moment."
+        default: return "The coach returned an error (\(status))\(detail.map { ": \($0)" } ?? ".")"
+        }
+    }
 
     private var model: String {
         let m = ProfileStore.shared.profile.aiModel.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -235,17 +248,27 @@ final class AnthropicService {
         request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await urlSession.data(for: request)
+        } catch let error as URLError {
+            switch error.code {
+            case .notConnectedToInternet, .networkConnectionLost, .cannotFindHost, .cannotConnectToHost, .dataNotAllowed:
+                throw AnthropicError.apiError("You're offline. The plan and Life happens buttons still work; ask again when you're connected.")
+            case .timedOut:
+                throw AnthropicError.apiError("The coach took too long to answer. Try again.")
+            default:
+                throw AnthropicError.apiError("Couldn't reach the coach (\(error.localizedDescription)).")
+            }
+        }
         guard let http = response as? HTTPURLResponse else { throw AnthropicError.invalidResponse }
         guard http.statusCode == 200 else {
-            if let errorBody = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-               let error = errorBody["error"] as? [String: Any],
-               let message = error["message"] as? String {
-                throw AnthropicError.apiError("API error (\(http.statusCode)): \(message)")
-            }
-            throw AnthropicError.apiError("API error: HTTP \(http.statusCode)")
+            let detail = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])
+                .flatMap { $0["error"] as? [String: Any] }?["message"] as? String
+            throw AnthropicError.apiError(Self.friendlyMessage(status: http.statusCode, detail: detail))
         }
-        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+        guard let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
             throw AnthropicError.parseError
         }
         return json

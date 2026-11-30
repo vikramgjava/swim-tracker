@@ -1,0 +1,153 @@
+import XCTest
+import SwiftData
+@testable import SwimTracker
+
+/// Feeds canned Messages API responses through AnthropicService (no network, no API key needed).
+final class MockAPI: URLProtocol {
+    nonisolated(unsafe) static var responses: [(status: Int, body: Any)] = []
+    nonisolated(unsafe) static var requests: [[String: Any]] = []
+    nonisolated(unsafe) static var failWith: URLError?
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        if let body = request.httpBodyStream.map(Self.read) ?? request.httpBody,
+           let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] {
+            Self.requests.append(json)
+        }
+        if let err = Self.failWith {
+            client?.urlProtocol(self, didFailWithError: err)
+            return
+        }
+        let next: (status: Int, body: Any) = Self.responses.isEmpty ? (500, ["error": ["message": "no more"]] as Any) : Self.responses.removeFirst()
+        let data = (next.body as? String).map { Data($0.utf8) } ?? (try! JSONSerialization.data(withJSONObject: next.body))
+        let resp = HTTPURLResponse(url: request.url!, statusCode: next.status, httpVersion: nil, headerFields: nil)!
+        client?.urlProtocol(self, didReceive: resp, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: data)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+
+    static func read(_ stream: InputStream) -> Data {
+        stream.open(); defer { stream.close() }
+        var data = Data(); var buf = [UInt8](repeating: 0, count: 4096)
+        while stream.hasBytesAvailable { let n = stream.read(&buf, maxLength: buf.count); if n <= 0 { break }; data.append(buf, count: n) }
+        return data
+    }
+}
+
+@MainActor
+final class CoachNetworkTests: XCTestCase {
+    private var service: AnthropicService!
+    private var container: ModelContainer!
+    private var keychainBackup: KeychainStore!
+
+    override func setUp() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [MockAPI.self]
+        service = AnthropicService()
+        service.urlSession = URLSession(configuration: config)
+        MockAPI.responses = []; MockAPI.requests = []; MockAPI.failWith = nil
+        container = try ModelContainer(for: SwimSession.self, Workout.self, SeasonPhase.self, CoachNote.self, ChatMessage.self, EnduranceTarget.self,
+                                       configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        keychainBackup = APIKeyStore.keychain
+        APIKeyStore.keychain = KeychainStore(service: "test.coach.\(UUID().uuidString)")
+        APIKeyStore.apiKey = "sk-ant-test"
+    }
+
+    override func tearDown() async throws {
+        APIKeyStore.apiKey = ""
+        APIKeyStore.keychain = keychainBackup
+    }
+
+    private var context: CoachContext {
+        let p = AthleteProfile.default
+        return CoachContext(profile: p, phases: SeasonPlanner.generate(profile: p), notes: [],
+                            metrics: TrainingMetrics.compute(sessions: [], workouts: [], profile: p))
+    }
+
+    private func send(_ text: String = "Plan my week") async throws -> String {
+        try await service.sendMessage(userContent: text, conversationHistory: [], swimContext: "", coachContext: context,
+                                      modelContext: container.mainContext)
+    }
+
+    private func toolUse(_ name: String, _ input: Any, id: String = "t1") -> [String: Any] {
+        ["type": "tool_use", "id": id, "name": name, "input": input]
+    }
+
+    func testStructuredReplyEndsInOneCall() async throws {
+        MockAPI.responses = [(200, ["stop_reason": "tool_use", "content": [toolUse("reply", ["headline": "Swim 3x", "bullets": ["Mon", "Wed", "Sat", "extra"]])]])]
+        let out = try await send()
+        let reply = try XCTUnwrap(CoachReply.decode(out))
+        XCTAssertEqual(reply.headline, "Swim 3x")
+        XCTAssertEqual(reply.bullets.count, 3)
+        XCTAssertEqual(MockAPI.requests.count, 1)
+        XCTAssertEqual(MockAPI.requests.first?["model"] as? String, AthleteProfile.defaultModel)
+    }
+
+    func testWorkoutsThenReply() async throws {
+        let workouts: [String: Any] = ["workouts": [["title": "Tech", "date": "2099-01-05", "focus": "Technique", "effort_level": "5/10",
+                                                      "sets": [["type": "Main", "reps": 4, "distance": 100, "rest": 30, "instructions": "x"]]]]]
+        MockAPI.responses = [
+            (200, ["stop_reason": "tool_use", "content": [toolUse("update_workouts", workouts)]]),
+            (200, ["stop_reason": "tool_use", "content": [toolUse("reply", ["headline": "Here's your week"], id: "t2")]])
+        ]
+        let out = try await send()
+        XCTAssertEqual(CoachReply.decode(out)?.headline, "Here's your week")
+        XCTAssertEqual(service.proposedWorkouts.count, 1)
+        XCTAssertEqual(service.proposedWorkouts.first?.totalDistance, 400)
+        // The second request must answer the first tool call.
+        let second = MockAPI.requests[1]["messages"] as! [[String: Any]]
+        let results = second.last!["content"] as! [[String: Any]]
+        XCTAssertEqual(results.first?["tool_use_id"] as? String, "t1")
+    }
+
+    func testMalformedToolInputGetsErrorResultAndNoCrash() async throws {
+        MockAPI.responses = [
+            (200, ["stop_reason": "tool_use", "content": [toolUse("update_workouts", "not an object"), ["type": "tool_use", "name": "reply"]]]),
+            (200, ["stop_reason": "end_turn", "content": [["type": "text", "text": "Sorry, try again."]]])
+        ]
+        let out = try await send()
+        XCTAssertEqual(out, "Sorry, try again.")
+        let msgs = MockAPI.requests[1]["messages"] as! [[String: Any]]
+        let assistant = msgs[msgs.count - 2]["content"] as! [[String: Any]]
+        XCTAssertFalse(assistant.contains { $0["type"] as? String == "tool_use" && $0["id"] == nil }, "id-less tool call must be dropped")
+        let results = msgs.last!["content"] as! [[String: Any]]
+        XCTAssertEqual(results.first?["is_error"] as? Bool, true)
+    }
+
+    func testTruncatedReplyIsRejectedWithoutSideEffects() async throws {
+        MockAPI.responses = [(200, ["stop_reason": "max_tokens", "content": [toolUse("update_workouts", ["workouts": [["title": "half"]]])]])]
+        do {
+            _ = try await send()
+            XCTFail("expected an error")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("cut off"))
+        }
+        XCTAssertTrue(service.proposedWorkouts.isEmpty)
+    }
+
+    func testEmptyHeadlineFallsBackToText() async throws {
+        MockAPI.responses = [(200, ["stop_reason": "end_turn", "content": [["type": "text", "text": "Plain answer"], toolUse("reply", ["headline": ""])]])]
+        let out = try await send()
+        XCTAssertFalse(out.hasPrefix(CoachReply.marker))
+        XCTAssertEqual(out, "Plain answer")
+    }
+
+    func testFriendlyErrors() async throws {
+        for (status, expected) in [(401, "rejected"), (429, "Too many"), (529, "busy"), (404, "model")] {
+            MockAPI.responses = [(status, ["error": ["message": "x"]])]
+            do { _ = try await send(); XCTFail("expected error for \(status)") }
+            catch { XCTAssertTrue(error.localizedDescription.contains(expected), "\(status): \(error.localizedDescription)") }
+        }
+        MockAPI.responses = [(200, "{not json")]
+        do { _ = try await send(); XCTFail() } catch { XCTAssertTrue(error.localizedDescription.contains("garbled")) }
+        MockAPI.failWith = URLError(.notConnectedToInternet)
+        do { _ = try await send(); XCTFail() } catch { XCTAssertTrue(error.localizedDescription.contains("offline")) }
+    }
+
+    func testMissingKey() async throws {
+        APIKeyStore.apiKey = ""
+        do { _ = try await send(); XCTFail() } catch { XCTAssertTrue(error.localizedDescription.contains("API key")) }
+    }
+}
