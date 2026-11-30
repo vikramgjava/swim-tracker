@@ -30,8 +30,9 @@ struct ContentView: View {
                 .tabItem { Label("Plan", systemImage: "calendar") }
                 .tag(AppTab.upcoming)
 
-            CoachHomeView()
+            CoachTimelineView()
                 .tabItem { Label("Coach", systemImage: "bubble.left.and.bubble.right.fill") }
+                .badge(CoachConversation.shared.unreadCount)
                 .tag(AppTab.coach)
         }
         .preferredColorScheme(AppAppearance(rawValue: appearance)?.colorScheme)
@@ -52,6 +53,7 @@ struct ContentView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
+                CoachConversation.shared.resumePending()
                 Task { await refreshInBackground() }
             }
         }

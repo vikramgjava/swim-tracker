@@ -227,7 +227,8 @@ enum PlanActions {
         let snapshot = ProgressSnapshot.make(sessions: sessions.map(SessionPoint.init), workouts: workouts.map(WorkoutPoint.init),
                                              profile: profile, phases: specs)
         try WeekPlanner.generate(in: context, profile: profile, phases: specs, metrics: snapshot.metrics,
-                                 currentLevel: snapshot.projection.currentLevel ?? snapshot.metrics.currentLongestContinuous)
+                                 currentLevel: snapshot.projection.currentLevel ?? snapshot.metrics.currentLongestContinuous,
+                                 previousBest: sessions.map(\.longestContinuousDistance).max())
     }
 
     /// Fills the coming week automatically when nothing at all is planned.

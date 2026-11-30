@@ -29,6 +29,14 @@ struct CoachReply: Codable, Equatable {
     var detail: String?
     var choices: [String]? = nil
     var done: [String]? = nil
+    /// Up to 3 numbers shown as chips, e.g. ("Longest this month", "500 yd").
+    var stats: [Stat]? = nil
+    /// A mini chart drawn from the athlete's own data: "longest", "weekly_yards" or "easy_pace".
+    var chart: String? = nil
+    /// 2-3 short next questions offered as chips.
+    var followUps: [String]? = nil
+
+    struct Stat: Codable, Equatable { var label: String; var value: String }
 
     static let marker = "§REPLY§"
 
@@ -241,7 +249,11 @@ final class AnthropicService {
             "properties": [
                 "headline": ["type": "string", "description": "The answer in 12 words or fewer. Numbers over adjectives."],
                 "bullets": ["type": "array", "maxItems": 3, "items": ["type": "string"], "description": "Up to 3 bullets, about 12 words each."],
-                "detail": ["type": "string", "description": "Optional longer explanation, hidden behind 'More'. Use only if it adds something."]
+                "detail": ["type": "string", "description": "Optional longer explanation, hidden behind 'Why'. Plain sentences, no headings or emoji."],
+                "stats": ["type": "array", "maxItems": 3, "description": "Up to 3 of the athlete's real numbers that support the answer.",
+                          "items": ["type": "object", "properties": ["label": ["type": "string", "description": "2-4 words"], "value": ["type": "string", "description": "e.g. '500 yd' or '2:05/100'"]] as [String: Any], "required": ["label", "value"]] as [String: Any]],
+                "chart": ["type": "string", "enum": ["longest", "weekly_yards", "easy_pace"], "description": "Optional mini chart from the athlete's data when the answer is about that trend."],
+                "follow_ups": ["type": "array", "maxItems": 3, "items": ["type": "string"], "description": "2-3 short next questions or actions the athlete might tap, e.g. 'Make it longer'."]
             ] as [String: Any],
             "required": ["headline"]
         ] as [String: Any],
@@ -427,7 +439,18 @@ final class AnthropicService {
                         let headline = (input["headline"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                         let bullets = ((input["bullets"] as? [Any]) ?? []).compactMap { $0 as? String }.prefix(3)
                         let detail = (input["detail"] as? String).flatMap { $0.isEmpty ? nil : $0 }
-                        if !headline.isEmpty { reply = CoachReply(headline: headline, bullets: Array(bullets), detail: detail) }
+                        if !headline.isEmpty {
+                            var r = CoachReply(headline: headline, bullets: Array(bullets), detail: detail)
+                            let stats = ((input["stats"] as? [Any]) ?? []).compactMap { $0 as? [String: Any] }.compactMap { d -> CoachReply.Stat? in
+                                guard let l = d["label"] as? String, let v = d["value"] as? String, !l.isEmpty, !v.isEmpty else { return nil }
+                                return CoachReply.Stat(label: String(l.prefix(40)), value: String(v.prefix(20)))
+                            }
+                            if !stats.isEmpty { r.stats = Array(stats.prefix(3)) }
+                            if let c = input["chart"] as? String, ["longest", "weekly_yards", "easy_pace"].contains(c) { r.chart = c }
+                            let f = ((input["follow_ups"] as? [Any]) ?? []).compactMap { $0 as? String }.map { String($0.prefix(60)) }.filter { !$0.isEmpty }
+                            if !f.isEmpty { r.followUps = Array(f.prefix(3)) }
+                            reply = r
+                        }
                         result = "Shown to the athlete."
                     default: result = "Unknown tool: \(name)"
                     }

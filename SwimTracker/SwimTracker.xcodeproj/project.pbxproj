@@ -99,6 +99,11 @@
 		B163FC546DB99556ADC8A1DF /* MonthlyProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = B063FC546DB99556ADC8A1DF /* MonthlyProgress.swift */; };
 		B17DC34C33AE54A32889DEAF /* MonthlyProgressViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B07DC34C33AE54A32889DEAF /* MonthlyProgressViews.swift */; };
 		C02FCC50067B2ABE45AE53B8 /* PolishBuildTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0CE505C51FD5C60B9F38ACC /* PolishBuildTests.swift */; };
+		B1C50C3DBC8CD6E33C03A1A2 /* MarkdownText.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0C50C3DBC8CD6E33C03A1A2 /* MarkdownText.swift */; };
+		B19F74F9D230333121921EFF /* CoachConversation.swift in Sources */ = {isa = PBXBuildFile; fileRef = B09F74F9D230333121921EFF /* CoachConversation.swift */; };
+		B109DF282E60E7C30D648481 /* CoachContextFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = B009DF282E60E7C30D648481 /* CoachContextFactory.swift */; };
+		B15E533E729BF929B085FAFE /* CoachTimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B05E533E729BF929B085FAFE /* CoachTimelineView.swift */; };
+		C0A8A54511BA6FB2B2C56A60 /* CoachTimelineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0254811371239505A721D44 /* CoachTimelineTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -207,6 +212,11 @@
 		B063FC546DB99556ADC8A1DF /* MonthlyProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonthlyProgress.swift; sourceTree = "<group>"; };
 		B07DC34C33AE54A32889DEAF /* MonthlyProgressViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonthlyProgressViews.swift; sourceTree = "<group>"; };
 		C0CE505C51FD5C60B9F38ACC /* PolishBuildTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PolishBuildTests.swift; sourceTree = "<group>"; };
+		B0C50C3DBC8CD6E33C03A1A2 /* MarkdownText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownText.swift; sourceTree = "<group>"; };
+		B09F74F9D230333121921EFF /* CoachConversation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachConversation.swift; sourceTree = "<group>"; };
+		B009DF282E60E7C30D648481 /* CoachContextFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachContextFactory.swift; sourceTree = "<group>"; };
+		B05E533E729BF929B085FAFE /* CoachTimelineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachTimelineView.swift; sourceTree = "<group>"; };
+		C0254811371239505A721D44 /* CoachTimelineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachTimelineTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -270,6 +280,7 @@
 		A1B2C3D400000023 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				B05E533E729BF929B085FAFE /* CoachTimelineView.swift */,
 				B07DC34C33AE54A32889DEAF /* MonthlyProgressViews.swift */,
 				B0A51195AE1C32D7FF946BE9 /* RecordsComparisonCard.swift */,
 				B0FD199F774CA88FB85FA126 /* HeartRateViews.swift */,
@@ -324,6 +335,8 @@
 		A1B2C3D400000026 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				B009DF282E60E7C30D648481 /* CoachContextFactory.swift */,
+				B09F74F9D230333121921EFF /* CoachConversation.swift */,
 				B063FC546DB99556ADC8A1DF /* MonthlyProgress.swift */,
 				B0C494F851247EB79F8A3160 /* RecordsComparison.swift */,
 				B0E0A0E1492CB4BE3852263D /* HeartRateInsights.swift */,
@@ -352,6 +365,7 @@
 		A1B2C3D400000027 /* Helpers */ = {
 			isa = PBXGroup;
 			children = (
+				B0C50C3DBC8CD6E33C03A1A2 /* MarkdownText.swift */,
 				B0CB4E9B21B4894C6D9EAF16 /* DesignSystem.swift */,
 				B05C309F1539CAEAB4071025 /* Formatting.swift */,
 				B044C01D023F99B06184C58B /* DemoData.swift */,
@@ -367,6 +381,7 @@
 		C0DB0F6F37EBEB6EA0948912 /* SwimTrackerTests */ = {
 			isa = PBXGroup;
 			children = (
+				C0254811371239505A721D44 /* CoachTimelineTests.swift */,
 				C0CE505C51FD5C60B9F38ACC /* PolishBuildTests.swift */,
 				C00DA56D451251DC9176C2D6 /* WatchWorkoutTests.swift */,
 				C0F6D20CDE12A1A96E7BB743 /* StatsInsightsTests.swift */,
@@ -492,6 +507,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B15E533E729BF929B085FAFE /* CoachTimelineView.swift in Sources */,
+				B109DF282E60E7C30D648481 /* CoachContextFactory.swift in Sources */,
+				B19F74F9D230333121921EFF /* CoachConversation.swift in Sources */,
+				B1C50C3DBC8CD6E33C03A1A2 /* MarkdownText.swift in Sources */,
 				B17DC34C33AE54A32889DEAF /* MonthlyProgressViews.swift in Sources */,
 				B163FC546DB99556ADC8A1DF /* MonthlyProgress.swift in Sources */,
 				B1CB4E9B21B4894C6D9EAF16 /* DesignSystem.swift in Sources */,
@@ -568,6 +587,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C0A8A54511BA6FB2B2C56A60 /* CoachTimelineTests.swift in Sources */,
 				C02FCC50067B2ABE45AE53B8 /* PolishBuildTests.swift in Sources */,
 				C0B21ABB9A7EB6344C20F697 /* WatchWorkoutTests.swift in Sources */,
 				C01F7FB4827114E6AF76DECE /* StatsInsightsTests.swift in Sources */,

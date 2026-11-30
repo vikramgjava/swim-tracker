@@ -192,6 +192,8 @@ struct SettingsView: View {
         }
     }
 
+    @AppStorage(CoachConversation.notifyKey) private var notifyReplies = true
+
     private var coachSection: some View {
         Section {
             SecureField("sk-ant-…", text: $apiKey)
@@ -224,10 +226,11 @@ struct SettingsView: View {
                 .textInputAutocapitalization(.never)
                 .font(.body.monospaced())
             }
+            Toggle("Notify me when the coach replies", isOn: $notifyReplies)
         } header: {
             Text("Coach")
         } footer: {
-            Text("Your Anthropic API key is stored in the iOS Keychain on this device and only sent to the Anthropic API.")
+            Text("Your Anthropic API key is stored in the iOS Keychain on this device and only sent to the Anthropic API. If you leave the app while the coach is answering, you get a notification when the answer is ready.")
         }
     }
 

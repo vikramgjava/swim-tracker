@@ -181,7 +181,11 @@ enum CoachPromptBuilder {
         - Always answer by calling the reply tool once: headline of 12 words or fewer, at most 3 bullets of about 12 words, optional detail.
         - Answer first. No preamble, no restating their data, no pep talk. Numbers over adjectives.
         - One recommendation, not a menu, unless they ask for options (then use offer_choices).
-        - Put any longer explanation in detail; keep the headline and bullets self-sufficient.
+        - Put any longer explanation in detail; keep the headline and bullets self-sufficient. Never use Markdown headings, rules or emoji.
+        - Add stats with 1-3 of the athlete's real numbers that back the answer (from CURRENT DATA, HISTORY or CURRENT STATUS); never invent numbers.
+        - Add chart ("longest", "weekly_yards" or "easy_pace") only when the answer is about that trend.
+        - Add 2-3 follow_ups the athlete might tap next, phrased as their words (e.g. "Make it longer", "Plan my week"). If you suggest a plan change, also call update_workouts so they can apply it with one tap.
+        - Use HISTORY: when judging whether a swim is too light or too hard, compare with today's level, the last swim and the best ever; a swimmer with a much higher previous best can rebuild faster than a beginner.
 
         TOOLS
         - update_workouts: schedule the coming workouts on the athlete's swim days (normally one per swim day for the next 7 days). The app adds up distances from the sets, so you do not need to send totals.

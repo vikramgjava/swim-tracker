@@ -15,10 +15,20 @@ struct SwimTrackerApp: App {
         #endif
     }
 
+    /// The same default store `.modelContainer(for:)` used; created here so the coach conversation can use it too.
+    let container: ModelContainer = {
+        do {
+            return try ModelContainer(for: SwimSession.self, ChatMessage.self, Workout.self, EnduranceTarget.self, SeasonPhase.self, CoachNote.self)
+        } catch {
+            fatalError("Could not open the data store: \(error)")
+        }
+    }()
+
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .task { CoachConversation.shared.configure(container) }
         }
-        .modelContainer(for: [SwimSession.self, ChatMessage.self, Workout.self, EnduranceTarget.self, SeasonPhase.self, CoachNote.self])
+        .modelContainer(container)
     }
 }

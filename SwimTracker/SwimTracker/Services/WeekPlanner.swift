@@ -52,8 +52,10 @@ enum WeekPlanner {
     }
 
     /// Plans swims for the 7 days starting `today` (only on swim days, never in the past).
+    /// `previousBest`: best continuous swim ever. While the level is below half of it, the long swim grows about 15% a
+    /// week instead of 10% (muscle memory: a returning swimmer rebuilds faster than a beginner). It never raises the start.
     static func plan(profile: AthleteProfile, phase: PhaseKind, metrics: TrainingMetrics, currentLevel: Double?,
-                     today: Date = .now, skipDays: Set<Date> = []) -> [PlannedSwim] {
+                     today: Date = .now, skipDays: Set<Date> = [], previousBest: Double? = nil) -> [PlannedSwim] {
         let cal = Calendar.current
         let start = cal.startOfDay(for: today)
         let days = swimDays(profile: profile)
@@ -79,7 +81,9 @@ enum WeekPlanner {
                 switch metrics.advice {
                 case .repeatLastWeek: t = metrics.suggestedLongSwim ?? level
                 case .stepBack: t = metrics.suggestedLongSwim ?? level * 0.75
-                case .onTrack: t = lighter ? level * 0.8 : level * 1.1
+                case .onTrack:
+                    let fastRebuild = (previousBest ?? 0) >= level * 2
+                    t = lighter ? level * 0.8 : level * (fastRebuild ? 1.15 : 1.1)
                 }
             }
             if phase == .taper { t = min(t, profile.goalDistance * 0.5) }
@@ -231,7 +235,7 @@ enum WeekPlanner {
     @MainActor
     @discardableResult
     static func generate(in context: ModelContext, profile: AthleteProfile, phases: [PhaseSpec], metrics: TrainingMetrics,
-                         currentLevel: Double?, today: Date = .now) throws -> [Workout] {
+                         currentLevel: Double?, today: Date = .now, previousBest: Double? = nil) throws -> [Workout] {
         let cal = Calendar.current
         let start = cal.startOfDay(for: today)
         let builtin = WorkoutSource.builtin.rawValue
@@ -247,7 +251,8 @@ enum WeekPlanner {
         for w in existing where w.source == builtin && !w.isCompleted { context.delete(w) }
 
         let phase = SeasonPlanner.currentPhase(in: phases, on: today)?.kind ?? .rebuild
-        let planned = plan(profile: profile, phase: phase, metrics: metrics, currentLevel: currentLevel, today: today, skipDays: busy)
+        let planned = plan(profile: profile, phase: phase, metrics: metrics, currentLevel: currentLevel, today: today, skipDays: busy,
+                           previousBest: previousBest)
         var inserted: [Workout] = []
         for p in planned {
             let sets = p.sets.map { WorkoutSet(type: $0.type, reps: $0.reps, distance: $0.distance, rest: $0.rest, instructions: $0.cue) }

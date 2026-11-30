@@ -69,13 +69,38 @@ enum DemoData {
                             sets: sets, notes: "Skill goal: relaxed breathing\n\n\(Workout.shortVersionPrefix) \(short)")
             context.insert(w)
         }
-        context.insert(ChatMessage(content: "How should my first week back look?", isUser: true, timestamp: .now.addingTimeInterval(-120)))
-        context.insert(ChatMessage(content: CoachReply(
-            headline: "Three short swims, longest 250 yd.",
-            bullets: ["Mon: technique, 6x50 drill with long exhale", "Wed: 8x50 steady, 30 s rest",
-                      "Sat: 250 yd easy without stopping"],
-            detail: "You're coming back after a break, so the aim this week is to finish every swim feeling you could do more. Next week the long swim grows by about 10%.").encoded,
-            isUser: false, timestamp: .now.addingTimeInterval(-100)))
+        // An old free-text answer from the previous app (archived, rendered as Markdown).
+        let legacyQ = ChatMessage(content: "Make the weekdays a bit easier", isUser: true, timestamp: .now.addingTimeInterval(-40 * 86_400))
+        legacyQ.isArchived = true
+        let legacyA = ChatMessage(content: """
+        ## ✅ Weekday Sessions Lightened
+        ---
+        Monday and Wednesday are now **1,200 yd** each:
+        - Warm-up 200 yd easy
+        - 6 × 100 yd at moderate effort, 30 s rest
+        - Cool down 200 yd
+        """, isUser: false, timestamp: .now.addingTimeInterval(-40 * 86_400 + 60))
+        legacyA.isArchived = true
+        context.insert(legacyQ)
+        context.insert(legacyA)
+
+        let q = ChatMessage(content: "Is this week's long swim a little light? 350 yd?", isUser: true, timestamp: .now.addingTimeInterval(-3_600))
+        q.kind = .question
+        q.status = .answered
+        let a = ChatMessage(content: CoachReply(
+            headline: "Right for week one; it grows 15% a week from here.",
+            bullets: ["You swam 500 yd on Nov 26, so 350 yd should feel easy", "Your 2,000 yd best says you'll rebuild faster than a beginner",
+                      "Finish it feeling you could do more, then we add distance"],
+            detail: "Starting at your own estimate keeps the first weeks easy enough to stay consistent. Because your previous best is far above today's level, the long swim grows about 15% a week until it reaches half of that best, then about 10%.",
+            stats: [.init(label: "Long swim this week", value: "350 yd"), .init(label: "Best ever", value: "2,000 yd"), .init(label: "Last swim", value: "500 yd")],
+            chart: "longest",
+            followUps: ["Make it longer", "What should next week look like?", "How do I stop getting bored?"]).encoded,
+            isUser: false, timestamp: .now.addingTimeInterval(-3_540))
+        a.kind = .answer
+        a.questionId = q.id
+        a.isRead = true
+        context.insert(q)
+        context.insert(a)
         try? context.save()
     }
 
@@ -145,7 +170,7 @@ struct DebugScreenView: View {
         case .checkin: if let s = sessions.first { PostSwimCheckInView(session: s) }
         case .log: LogSwimView()
         case .knows: CoachKnowsView()
-        case .chat: ChatView()
+        case .chat: CoachTimelineView()
         case .onboarding: OnboardingView()
         case .importplan: DebugImportView()
         case .bay: ScrollView { BayConditionsCard().padding() }.background(Color(.systemGroupedBackground))
