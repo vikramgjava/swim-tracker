@@ -41,7 +41,7 @@ struct StatisticsView: View {
                     )
                 } else {
                     ScrollView {
-                        VStack(spacing: 24) {
+                        LazyVStack(spacing: 24) {
                             if allSessions.isEmpty {
                                 Text("No swims logged yet.")
                                     .foregroundStyle(.secondary)
