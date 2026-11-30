@@ -85,6 +85,13 @@ enum CoachPromptBuilder {
         } else {
             s += "- No swims logged yet.\n"
         }
+        if m.openWaterSwims > 0 {
+            s += "- Open water swims this season: \(m.openWaterSwims)"
+            if let last = m.lastOpenWaterSwim { s += ", last on \(iso(last))" }
+            s += "\n"
+        } else {
+            s += "- No open water swims logged this season yet.\n"
+        }
         s += "- Kept weeks: \(m.keptWeeksTotal) of \(m.completeWeeks) complete weeks; current streak \(m.keptStreak).\n"
         if let cw = m.currentWeek {
             s += "- This week so far: \(cw.swims) swim(s), \(Int(cw.totalDistance)) yd, \(cw.completedWorkouts)/\(cw.plannedWorkouts) planned workouts done.\n"

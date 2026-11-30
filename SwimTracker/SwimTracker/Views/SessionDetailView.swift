@@ -139,6 +139,16 @@ struct SessionDetailView: View {
             LabeledContent("Difficulty") {
                 DifficultyIndicator(level: session.difficulty)
             }
+            LabeledContent("Where") {
+                Label(session.isOpenWaterSwim ? "Open water" : "Pool",
+                      systemImage: session.isOpenWaterSwim ? "water.waves" : "figure.pool.swim")
+            }
+            if let temp = session.waterTemperatureF {
+                LabeledContent("Water temperature", value: "\(Int(temp.rounded()))°F")
+            }
+            if let reasons = StopReason.describe(session.stopReason) {
+                LabeledContent("Stopped because of", value: reasons)
+            }
             if session.healthKitId != nil {
                 LabeledContent("Source") {
                     HStack(spacing: 4) {
@@ -148,6 +158,12 @@ struct SessionDetailView: View {
                     .foregroundStyle(.blue)
                     .font(.caption)
                 }
+            }
+        }
+
+        if session.isOpenWaterSwim, let hkId = session.healthKitId {
+            Section("Route") {
+                SwimRouteMap(healthKitId: hkId)
             }
         }
 

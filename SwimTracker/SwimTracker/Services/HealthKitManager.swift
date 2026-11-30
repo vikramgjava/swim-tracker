@@ -1,6 +1,7 @@
 import Foundation
 import OSLog
 import HealthKit
+import CoreLocation
 
 @MainActor @Observable
 class HealthKitManager {
@@ -30,6 +31,8 @@ class HealthKitManager {
         if #available(iOS 18.0, *) {
             typesToRead.insert(HKQuantityType(.workoutEffortScore))
         }
+        typesToRead.insert(HKSeriesType.workoutRoute())
+        typesToRead.insert(HKQuantityType(.waterTemperature))
 
         do {
             try await healthStore.requestAuthorization(toShare: [], read: typesToRead)
@@ -346,4 +349,58 @@ class HealthKitManager {
         }
     }
 
+
+    // MARK: - Open water
+
+    /// Average water temperature (°F) recorded during the workout, if the watch logged one.
+    func fetchWaterTemperature(for workout: HKWorkout) async -> Double? {
+        guard isAvailable else { return nil }
+        let samples = await querySamples(type: HKQuantityType(.waterTemperature),
+                                         start: workout.startDate.addingTimeInterval(-600),
+                                         end: workout.endDate.addingTimeInterval(600))
+        guard !samples.isEmpty else { return nil }
+        let values = samples.map { $0.quantity.doubleValue(for: .degreeFahrenheit()) }
+        return values.reduce(0, +) / Double(values.count)
+    }
+
+    /// Finds a workout by the UUID stored on a SwimSession.
+    func workout(withId idString: String) async -> HKWorkout? {
+        guard isAvailable, let uuid = UUID(uuidString: idString) else { return nil }
+        return await withCheckedContinuation { continuation in
+            let predicate = HKQuery.predicateForObject(with: uuid)
+            let query = HKSampleQuery(sampleType: HKWorkoutType.workoutType(), predicate: predicate, limit: 1, sortDescriptors: nil) { _, samples, _ in
+                continuation.resume(returning: samples?.first as? HKWorkout)
+            }
+            healthStore.execute(query)
+        }
+    }
+
+    /// GPS points for an open water swim (empty if there is no route or no permission).
+    func fetchRoute(for workout: HKWorkout) async -> [CLLocationCoordinate2D] {
+        guard isAvailable else { return [] }
+        let routes: [HKWorkoutRoute] = await withCheckedContinuation { continuation in
+            let predicate = HKQuery.predicateForObjects(from: workout)
+            let query = HKSampleQuery(sampleType: HKSeriesType.workoutRoute(), predicate: predicate, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, samples, _ in
+                continuation.resume(returning: samples as? [HKWorkoutRoute] ?? [])
+            }
+            healthStore.execute(query)
+        }
+        var coordinates: [CLLocationCoordinate2D] = []
+        for route in routes {
+            let points: [CLLocationCoordinate2D] = await withCheckedContinuation { continuation in
+                var collected: [CLLocationCoordinate2D] = []
+                var resumed = false
+                let query = HKWorkoutRouteQuery(route: route) { _, locations, done, error in
+                    if let locations { collected.append(contentsOf: locations.map(\.coordinate)) }
+                    if (done || error != nil) && !resumed {
+                        resumed = true
+                        continuation.resume(returning: collected)
+                    }
+                }
+                healthStore.execute(query)
+            }
+            coordinates.append(contentsOf: points)
+        }
+        return coordinates
+    }
 }

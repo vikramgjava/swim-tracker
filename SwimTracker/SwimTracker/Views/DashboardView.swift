@@ -169,6 +169,12 @@ struct DashboardView: View {
                                             HStack(spacing: 4) {
                                                 Text(session.date, style: .date)
                                                     .font(.subheadline.bold())
+                                                if session.isOpenWaterSwim {
+                                                    Image(systemName: "water.waves")
+                                                        .font(.caption2)
+                                                        .foregroundStyle(.teal)
+                                                        .accessibilityLabel("Open water")
+                                                }
                                                 if session.healthKitId != nil {
                                                     Image(systemName: "applewatch")
                                                         .font(.caption2)

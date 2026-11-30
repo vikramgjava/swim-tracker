@@ -66,6 +66,9 @@ final class AutoImportService {
                 detailedData: details
             )
             session.applyHealthKitMetadata(from: workout)
+            if session.isOpenWaterSwim {
+                session.waterTemperatureF = await healthKit.fetchWaterTemperature(for: workout)
+            }
             modelContext.insert(session)
             if let planned {
                 planned.isCompleted = true

@@ -60,6 +60,7 @@
 		B1241BE30EE5FF9C08F90F01 /* ConsistencyCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0241BE30EE5FF9C08F90F01 /* ConsistencyCard.swift */; };
 		B1A4F31433954C85E75842AC /* AppLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0A4F31433954C85E75842AC /* AppLog.swift */; };
 		B144C01D023F99B06184C58B /* DemoData.swift in Sources */ = {isa = PBXBuildFile; fileRef = B044C01D023F99B06184C58B /* DemoData.swift */; };
+		B12DF77B4F5A5A8406D86CD8 /* SwimRouteMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = B02DF77B4F5A5A8406D86CD8 /* SwimRouteMap.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -129,6 +130,7 @@
 		B0241BE30EE5FF9C08F90F01 /* ConsistencyCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsistencyCard.swift; sourceTree = "<group>"; };
 		B0A4F31433954C85E75842AC /* AppLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLog.swift; sourceTree = "<group>"; };
 		B044C01D023F99B06184C58B /* DemoData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoData.swift; sourceTree = "<group>"; };
+		B02DF77B4F5A5A8406D86CD8 /* SwimRouteMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwimRouteMap.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -192,6 +194,7 @@
 		A1B2C3D400000023 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				B02DF77B4F5A5A8406D86CD8 /* SwimRouteMap.swift */,
 				B0241BE30EE5FF9C08F90F01 /* ConsistencyCard.swift */,
 				B0EAC08B8758411E1704846B /* PostSwimCheckInView.swift */,
 				B0DA8F9E86BD658CD20B30F6 /* SeasonPlanView.swift */,
@@ -375,6 +378,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B12DF77B4F5A5A8406D86CD8 /* SwimRouteMap.swift in Sources */,
 				B144C01D023F99B06184C58B /* DemoData.swift in Sources */,
 				B1A4F31433954C85E75842AC /* AppLog.swift in Sources */,
 				B1241BE30EE5FF9C08F90F01 /* ConsistencyCard.swift in Sources */,

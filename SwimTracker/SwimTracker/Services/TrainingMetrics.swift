@@ -7,6 +7,7 @@ struct SessionPoint {
     var distance: Double
     var longestContinuous: Double
     var longestContinuousSeconds: Double?
+    var isOpenWater: Bool = false
 }
 
 struct WorkoutPoint {
@@ -57,6 +58,8 @@ struct TrainingMetrics {
     var consecutiveMissedWeeks: Int
     var advice: ReturnAdvice
     var suggestedLongSwim: Double?
+    var openWaterSwims: Int = 0
+    var lastOpenWaterSwim: Date?
 
     static func weekIsKept(swims: [SessionPoint], profile: AthleteProfile) -> Bool {
         swims.filter { $0.durationMinutes >= Double(profile.minimumSwimMinutes) }.count >= profile.minimumWeekSwims
@@ -142,7 +145,9 @@ struct TrainingMetrics {
             completeWeeks: completeRecords.count,
             consecutiveMissedWeeks: missed,
             advice: advice,
-            suggestedLongSwim: suggested
+            suggestedLongSwim: suggested,
+            openWaterSwims: seasonSessions.filter(\.isOpenWater).count,
+            lastOpenWaterSwim: seasonSessions.filter(\.isOpenWater).map(\.date).max()
         )
     }
 }
@@ -151,7 +156,8 @@ extension SessionPoint {
     init(_ s: SwimSession) {
         self.init(date: s.date, durationMinutes: s.duration, distance: s.distance,
                   longestContinuous: s.longestContinuousDistance,
-                  longestContinuousSeconds: s.longestSingleSet?.duration)
+                  longestContinuousSeconds: s.longestSingleSet?.duration,
+                  isOpenWater: s.isOpenWaterSwim)
     }
 }
 
