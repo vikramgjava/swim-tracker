@@ -1,5 +1,27 @@
 # App gallery
 
+## Polish pass (build 3.2 (202611300639), Nov 30)
+
+Before is build 0558, after is 0639. Same demo data; large phone unless noted.
+
+| Screen | Before | After | What changed |
+|---|---|---|---|
+| Dashboard (light) | <img src="screenshots/polish/before-L-light-dashboard.jpg" width="200"> | <img src="screenshots/polish/after-L-light-dashboard.jpg" width="200"> | Appearance toggle in the toolbar; numbers in rounded digits; one card style |
+| Dashboard (dark) | <img src="screenshots/polish/before-L-dark-dashboard.jpg" width="200"> | <img src="screenshots/polish/after-L-dark-dashboard.jpg" width="200"> | Dark is the default appearance |
+| Dashboard, small phone | <img src="screenshots/polish/before-S-light-dashboard.jpg" width="200"> | <img src="screenshots/polish/after-S-light-dashboard.jpg" width="200"> | iPhone 17e |
+| Dashboard, large text | <img src="screenshots/polish/before-L-ax-dashboard.jpg" width="200"> | <img src="screenshots/polish/after-L-ax-dashboard.jpg" width="200"> | Accessibility Large |
+| On track | <img src="screenshots/polish/before-L-light-stats-ontrack.jpg" width="200"> | <img src="screenshots/polish/after-L-light-stats-ontrack.jpg" width="200"> | Proper chart legend instead of a colour paragraph; More charts button |
+| Getting fitter | <img src="screenshots/polish/before-L-light-stats-fitter.jpg" width="200"> | <img src="screenshots/polish/after-L-light-stats-fitter.jpg" width="200"> | Heart rate at your usual pace, visible |
+| Consistent | <img src="screenshots/polish/before-L-light-stats-consistent.jpg" width="200"> | <img src="screenshots/polish/after-L-light-stats-consistent.jpg" width="200"> | Week vs week, Monthly Progress (cumulative months), 12-month swim grid |
+| Records (light) | <img src="screenshots/polish/before-L-light-stats-records.jpg" width="200"> | <img src="screenshots/polish/after-L-light-stats-records.jpg" width="200"> | 4 weeks / season / all time side by side |
+| Records (dark) | <img src="screenshots/polish/before-L-dark-stats-records.jpg" width="200"> | <img src="screenshots/polish/after-L-dark-stats-records.jpg" width="200"> |  |
+| Statistics, small dark | <img src="screenshots/polish/before-S-dark-statistics.jpg" width="200"> | <img src="screenshots/polish/after-S-dark-statistics.jpg" width="200"> |  |
+| Workout (dark) | <img src="screenshots/polish/before-L-dark-screen-workout.jpg" width="200"> | <img src="screenshots/polish/after-L-dark-screen-workout.jpg" width="200"> |  |
+| Bay conditions | <img src="screenshots/polish/before-L-light-screen-bay.jpg" width="200"> | <img src="screenshots/polish/after-L-light-screen-bay.jpg" width="200"> | Tides and currents as a table |
+| After a swim | <img src="screenshots/polish/before-L-light-screen-checkin.jpg" width="200"> | <img src="screenshots/polish/after-L-light-screen-checkin.jpg" width="200"> | Stop-reason chips no longer truncate |
+| Plan | <img src="screenshots/polish/before-L-light-upcoming.jpg" width="200"> | <img src="screenshots/polish/after-L-light-upcoming.jpg" width="200"> |  |
+| Coach | <img src="screenshots/polish/before-L-light-coach.jpg" width="200"> | <img src="screenshots/polish/after-L-light-coach.jpg" width="200"> | Redesign comes in the next build |
+
 Simulator screenshots of the final build on a small iPhone. Demo data (`-seedDemoData`) is made up.
 
 | Screen | Light | Dark | Notes |
