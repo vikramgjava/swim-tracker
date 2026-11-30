@@ -25,7 +25,11 @@ struct ConsistencyCard: View {
             }
 
             WeekStrip(workouts: weekWorkouts, sessions: weekSessions, profile: profile)
-            swimDots
+            HStack {
+                Spacer()
+                Text("\(week?.swims ?? 0) of \(profile.swimDaysPerWeek) swims")
+                    .font(.subheadline.weight(.semibold))
+            }
 
             Text(keptMessage)
                 .font(.subheadline)

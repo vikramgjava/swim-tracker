@@ -92,21 +92,7 @@ struct StatisticsView: View {
                                 paceAnalysisSection
                                 trainingVolumeSection
                                 quickStatsSection
-                                if hasDetailedData {
-                                    DisclosureGroup(isExpanded: $showTechnique) {
-                                        VStack(spacing: 24) {
-                                            efficiencyMetricsSection
-                                            heartRateAnalysisSection
-                                        }
-                                        .padding(.top, 12)
-                                    } label: {
-                                        Label("Technique details (SWOLF, heart rate)", systemImage: "waveform.path.ecg")
-                                            .font(.headline)
-                                    }
-                                    .padding()
-                                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                                    .padding(.horizontal)
-                                }
+                                TechniqueSection(sessions: allSessions)
 
                                 // View All Sessions button
                                 NavigationLink {

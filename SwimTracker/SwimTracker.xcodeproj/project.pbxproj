@@ -74,6 +74,9 @@
 		B1D912FFD9AA054515333BCB /* CoachHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0D912FFD9AA054515333BCB /* CoachHomeView.swift */; };
 		B1136338638FAD45303D30A5 /* CoachAdjustments.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0136338638FAD45303D30A5 /* CoachAdjustments.swift */; };
 		C0053689E583DF288EA858FC /* CoachHomeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C02BD0E0658CCFD19F187B59 /* CoachHomeTests.swift */; };
+		B194B42B1D7D60C70E0CA964 /* TechniqueAnalytics.swift in Sources */ = {isa = PBXBuildFile; fileRef = B094B42B1D7D60C70E0CA964 /* TechniqueAnalytics.swift */; };
+		B13DEAC8B86BB2B4C160EA15 /* TechniqueSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = B03DEAC8B86BB2B4C160EA15 /* TechniqueSection.swift */; };
+		C0DE13BA6B6CF5C52F160D40 /* TechniqueAnalyticsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C05B12F63A21C053D3B19DC1 /* TechniqueAnalyticsTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -157,6 +160,9 @@
 		B0D912FFD9AA054515333BCB /* CoachHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachHomeView.swift; sourceTree = "<group>"; };
 		B0136338638FAD45303D30A5 /* CoachAdjustments.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachAdjustments.swift; sourceTree = "<group>"; };
 		C02BD0E0658CCFD19F187B59 /* CoachHomeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachHomeTests.swift; sourceTree = "<group>"; };
+		B094B42B1D7D60C70E0CA964 /* TechniqueAnalytics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TechniqueAnalytics.swift; sourceTree = "<group>"; };
+		B03DEAC8B86BB2B4C160EA15 /* TechniqueSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TechniqueSection.swift; sourceTree = "<group>"; };
+		C05B12F63A21C053D3B19DC1 /* TechniqueAnalyticsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TechniqueAnalyticsTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -220,6 +226,7 @@
 		A1B2C3D400000023 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				B03DEAC8B86BB2B4C160EA15 /* TechniqueSection.swift */,
 				B0D912FFD9AA054515333BCB /* CoachHomeView.swift */,
 				B012C8AA5A2FA95F1E904D22 /* DashboardCards.swift */,
 				B0C814F54ED213A328E49A35 /* PlanViews.swift */,
@@ -272,6 +279,7 @@
 		A1B2C3D400000026 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				B094B42B1D7D60C70E0CA964 /* TechniqueAnalytics.swift */,
 				B0136338638FAD45303D30A5 /* CoachAdjustments.swift */,
 				B08E98FC879C7E6D0DD28FDA /* WeekPlanner.swift */,
 				B00B30B8E0EBCBBD1EA2A5D1 /* ProgressAnalytics.swift */,
@@ -304,6 +312,7 @@
 		C0DB0F6F37EBEB6EA0948912 /* SwimTrackerTests */ = {
 			isa = PBXGroup;
 			children = (
+				C05B12F63A21C053D3B19DC1 /* TechniqueAnalyticsTests.swift */,
 				C02BD0E0658CCFD19F187B59 /* CoachHomeTests.swift */,
 				C004D199E1BE111D547DFAAF /* ProgressAnalyticsTests.swift */,
 				C086221A223495FBAB56AFD7 /* PerformanceTests.swift */,
@@ -417,6 +426,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B13DEAC8B86BB2B4C160EA15 /* TechniqueSection.swift in Sources */,
+				B194B42B1D7D60C70E0CA964 /* TechniqueAnalytics.swift in Sources */,
 				B1136338638FAD45303D30A5 /* CoachAdjustments.swift in Sources */,
 				B1D912FFD9AA054515333BCB /* CoachHomeView.swift in Sources */,
 				B112C8AA5A2FA95F1E904D22 /* DashboardCards.swift in Sources */,
@@ -480,6 +491,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C0DE13BA6B6CF5C52F160D40 /* TechniqueAnalyticsTests.swift in Sources */,
 				C0053689E583DF288EA858FC /* CoachHomeTests.swift in Sources */,
 				C0E72F4DDD385536C066C01A /* ProgressAnalyticsTests.swift in Sources */,
 				C0B604E18F5618675A63E849 /* PerformanceTests.swift in Sources */,
