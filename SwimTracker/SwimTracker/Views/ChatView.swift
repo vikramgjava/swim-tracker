@@ -25,6 +25,8 @@ struct ChatView: View {
     @State private var currentInsights: [CoachInsight] = []
     @State private var messageText = ""
     @State private var showSettings = false
+    @State private var confirmClear = false
+    @Environment(\.dismiss) private var dismiss
     @State private var showError = false
     @State private var showWorkoutBanner = false
     @State private var showWorkoutPreview = false
@@ -152,12 +154,29 @@ struct ChatView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        showSettings = true
+                    Button("Done") { dismiss() }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button(role: .destructive) {
+                            confirmClear = true
+                        } label: {
+                            Label("New Conversation", systemImage: "square.and.pencil")
+                        }
+                        Button {
+                            showSettings = true
+                        } label: {
+                            Label("Settings", systemImage: "gearshape")
+                        }
                     } label: {
-                        Label("Settings", systemImage: "gearshape")
+                        Label("More", systemImage: "ellipsis.circle")
                     }
                 }
+            }
+            .confirmationDialog("Start a new conversation?", isPresented: $confirmClear, titleVisibility: .visible) {
+                Button("Clear Chat", role: .destructive) { clearChat() }
+            } message: {
+                Text("Clears the messages. Your plan, swims and the coach's notes stay.")
             }
             .sheet(isPresented: $showSettings) {
                 SettingsView()
@@ -569,6 +588,14 @@ struct ChatView: View {
         sendMessage()
     }
 
+    private func clearChat() {
+        for m in messages { modelContext.delete(m) }
+        try? modelContext.save()
+        selectedOptionIndices = [:]
+        cardWorkouts = []
+        workoutCardStatus = nil
+    }
+
     private func consumePendingPrompt() {
         if let prompt = AppRouter.shared.pendingCoachPrompt {
             messageText = prompt
@@ -615,7 +642,12 @@ struct MessageBubble: View {
     var onOptionSelected: ((CoachOption) -> Void)? = nil
 
     var body: some View {
-        if !message.isUser, let parsed = parseCoachOptions(from: message.content) {
+        if !message.isUser, let reply = CoachReply.decode(message.content) {
+            CoachReplyCard(reply: reply, selectedIndex: selectedOptionIndex) { index, title in
+                onOptionSelected?(CoachOption(number: index + 1, title: title, description: ""))
+            }
+            .padding(.horizontal)
+        } else if !message.isUser, let parsed = parseCoachOptions(from: message.content) {
             // Coach message with options
             VStack(alignment: .leading, spacing: 8) {
                 if !parsed.textBefore.isEmpty {
@@ -655,7 +687,7 @@ struct MessageBubble: View {
             HStack {
                 if message.isUser { Spacer(minLength: 60) }
 
-                Text(message.content)
+                CollapsibleText(text: message.content, collapse: !message.isUser)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
                     .background(

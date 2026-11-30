@@ -22,6 +22,32 @@ enum AnthropicError: LocalizedError {
     }
 }
 
+/// A short, structured coach answer rendered as a native card.
+struct CoachReply: Codable, Equatable {
+    var headline: String
+    var bullets: [String]
+    var detail: String?
+    var choices: [String]? = nil
+    var done: [String]? = nil
+
+    static let marker = "§REPLY§"
+
+    var encoded: String {
+        guard let data = try? JSONEncoder().encode(self), let json = String(data: data, encoding: .utf8) else { return headline }
+        return Self.marker + json
+    }
+
+    static func decode(_ content: String) -> CoachReply? {
+        guard content.hasPrefix(marker), let data = content.dropFirst(marker.count).data(using: .utf8) else { return nil }
+        return try? JSONDecoder().decode(CoachReply.self, from: data)
+    }
+
+    /// Plain text for history sent back to the model.
+    var plainText: String {
+        ([headline] + bullets.map { "- \($0)" } + (detail.map { [$0] } ?? [])).joined(separator: "\n")
+    }
+}
+
 /// A choice the coach offered through the offer_choices tool.
 struct OfferedChoice {
     var title: String
@@ -179,8 +205,23 @@ final class AnthropicService {
         ] as [String: Any]
     ]
 
+    static let replyTool: [String: Any] = [
+        "name": "reply",
+        "description": "Your answer to the athlete, shown as a compact card on a phone. Call this exactly once, last, for every message. Never write the answer as plain text.",
+        "input_schema": [
+            "type": "object",
+            "properties": [
+                "headline": ["type": "string", "description": "The answer in 12 words or fewer. Numbers over adjectives."],
+                "bullets": ["type": "array", "maxItems": 3, "items": ["type": "string"], "description": "Up to 3 bullets, about 12 words each."],
+                "detail": ["type": "string", "description": "Optional longer explanation, hidden behind 'More'. Use only if it adds something."]
+            ] as [String: Any],
+            "required": ["headline"]
+        ] as [String: Any],
+        "cache_control": ["type": "ephemeral"]
+    ]
+
     private var allTools: [[String: Any]] {
-        [Self.workoutTool, Self.enduranceTargetTool, Self.seasonPlanTool, Self.coachNoteTool, Self.choicesTool]
+        [Self.workoutTool, Self.enduranceTargetTool, Self.seasonPlanTool, Self.coachNoteTool, Self.choicesTool, Self.replyTool]
     }
 
     // MARK: - HTTP
@@ -231,8 +272,8 @@ final class AnthropicService {
 
         var messages: [[String: Any]] = []
         for msg in conversationHistory.suffix(20) {
-            // Strip the internal choices block so the model sees plain text.
-            let text = stripChoicesBlock(msg.content)
+            // Strip internal formats so the model sees plain text.
+            let text = CoachReply.decode(msg.content)?.plainText ?? stripChoicesBlock(msg.content)
             guard !text.isEmpty else { continue }
             messages.append(["role": msg.isUser ? "user" : "assistant", "content": text])
         }
@@ -243,6 +284,7 @@ final class AnthropicService {
         let system = CoachPromptBuilder.systemPrompt(coachContext)
         var finalText = ""
         var choices: [OfferedChoice] = []
+        var reply: CoachReply?
 
         for round in 0..<maxToolRounds {
             let body: [String: Any] = [
@@ -282,6 +324,12 @@ final class AnthropicService {
                     case "offer_choices":
                         choices = parseChoices(input)
                         result = "Shown \(choices.count) choices to the athlete. Do not repeat them in text."
+                    case "reply":
+                        let headline = (input["headline"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                        let bullets = ((input["bullets"] as? [Any]) ?? []).compactMap { $0 as? String }.prefix(3)
+                        let detail = (input["detail"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+                        if !headline.isEmpty { reply = CoachReply(headline: headline, bullets: Array(bullets), detail: detail) }
+                        result = "Shown to the athlete."
                     default: result = "Unknown tool: \(name)"
                     }
                     toolResults.append(["type": "tool_result", "tool_use_id": id, "content": result])
@@ -293,11 +341,21 @@ final class AnthropicService {
             if toolResults.isEmpty || json["stop_reason"] as? String != "tool_use" {
                 break
             }
+            // The answer is in: no need for another round just to acknowledge display-only tools.
+            let names = blocks.compactMap { $0["type"] as? String == "tool_use" ? $0["name"] as? String : nil }
+            if reply != nil && names.allSatisfy({ $0 == "reply" || $0 == "offer_choices" }) {
+                break
+            }
             log.debug("Tool round \(round + 1) handled \(toolResults.count) call(s)")
             messages.append(["role": "assistant", "content": blocks])
             messages.append(["role": "user", "content": toolResults])
         }
 
+        if var reply {
+            if choices.count >= 2 { reply.choices = choices.map(\.title) }
+            if !lastActions.isEmpty { reply.done = lastActions }
+            return reply.encoded
+        }
         finalText = finalText.trimmingCharacters(in: .whitespacesAndNewlines)
         if !finalText.isEmpty && !lastActions.isEmpty {
             finalText += "\n\n" + lastActions.map { "✓ \($0)" }.joined(separator: "\n")

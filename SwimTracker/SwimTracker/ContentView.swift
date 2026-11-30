@@ -26,7 +26,7 @@ struct ContentView: View {
                 .tabItem { Label("Plan", systemImage: "calendar") }
                 .tag(AppTab.upcoming)
 
-            ChatView()
+            CoachHomeView()
                 .tabItem { Label("Coach", systemImage: "bubble.left.and.bubble.right.fill") }
                 .tag(AppTab.coach)
         }

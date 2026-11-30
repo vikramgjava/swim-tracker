@@ -111,9 +111,26 @@ struct PostSwimCheckInView: View {
         do {
             try modelContext.save()
             Haptics.success()
+            reviewInBackground()
             finish()
         } catch {
             saveError = error.localizedDescription
+        }
+    }
+
+    /// With an API key, the coach reviews the swim against the plan; the Coach tab shows it as "Last swim".
+    private func reviewInBackground() {
+        guard APIKeyStore.hasKey, session.analysis == nil else { return }
+        let context = modelContext
+        let session = session
+        Task { @MainActor in
+            let recent = (try? context.fetch(FetchDescriptor<SwimSession>(sortBy: [SortDescriptor(\.date, order: .reverse)]))) ?? []
+            let service = AnthropicService()
+            if let analysis = try? await service.analyzeWorkout(session: session, recentSessions: Array(recent.prefix(6)),
+                                                                plannedWorkout: Workout.find(idString: session.workoutId, in: context)) {
+                session.analysis = analysis
+                try? context.save()
+            }
         }
     }
 

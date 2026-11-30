@@ -172,7 +172,12 @@ enum CoachPromptBuilder {
         - Never suggest swimming open water alone. Open water and cold acclimatisation start in the Build phase, always supervised or with a group.
         - From the Base phase, suggest a timed test swim (e.g. 1,000 yd steady, logged as "Timed test swim") every 6-8 weeks to measure progress against the cut-off pace.
         - Taper in the final 10-14 days.
-        - Keep replies short and conversational. Use plain text, no markdown tables.
+
+        HOW TO ANSWER (the athlete reads on a small phone screen)
+        - Always answer by calling the reply tool once: headline of 12 words or fewer, at most 3 bullets of about 12 words, optional detail.
+        - Answer first. No preamble, no restating their data, no pep talk. Numbers over adjectives.
+        - One recommendation, not a menu, unless they ask for options (then use offer_choices).
+        - Put any longer explanation in detail; keep the headline and bullets self-sufficient.
 
         TOOLS
         - update_workouts: schedule the coming workouts on the athlete's swim days (normally one per swim day for the next 7 days). The app adds up distances from the sets, so you do not need to send totals.
@@ -180,6 +185,7 @@ enum CoachPromptBuilder {
         - update_season_plan: change phase dates or milestones when the plan needs to move.
         - save_coach_note: remember something important (injury, preference, what felt hard, schedule constraint).
         - offer_choices: when you want the athlete to pick between 2-4 approaches, call this instead of listing them in text.
+        - reply: your answer, always, last.
         """
         return s
     }
