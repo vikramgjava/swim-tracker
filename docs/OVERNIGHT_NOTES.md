@@ -37,6 +37,9 @@ in the working tree and kept out of every commit (commits use HEAD's pbxproj plu
 - Screens walked in the simulator in light, dark and accessibility-large text with demo data.
 
 ## Later builds (newest first; install the newest)
+- **3.2 (202612011748), Dec 1 17:50 PT, tag build-1748 — recommended.** Wrong-pool-length detection and fix (Jan 24
+  record), believable record paces, "This looks wrong"; training start date (moves to Dec 7, 2026); work trips
+  (no swimming by default), re-entry weeks, 2 weeks/quarter travel budget; docs/TRAVEL_SIMULATION.md.
 - **3.2 (202611300726), 07:31 PT, tag build-0726 — recommended.** Statistics extras: best pace by distance, threshold
   pace from tests (sets plan targets), race-pace readiness, compare with a similar swim, when you swim, analyses link.
 - 3.2 (202611300709), 07:14 PT, tag build-0709. Coach answers finish while the app is suspended (background
