@@ -92,7 +92,8 @@ struct OnTrackCard: View {
                 let days = max(Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: .now),
                                                                to: Calendar.current.startOfDay(for: profile.eventDate)).day ?? 0, 0)
                 miniStat("To the event", "\(days.formatted()) days", sub: profile.eventDate.formatted(.dateTime.month(.abbreviated).day().year()))
-                if let need = Self.neededWeeklyGain(level: projection.currentLevel ?? profile.currentLongestOverride ?? 0, profile: profile) {
+                if projection.status != .noData,
+                   let need = Self.neededWeeklyGain(level: projection.currentLevel ?? profile.currentLongestOverride ?? 0, profile: profile) {
                     let gain = projection.weeklyGain ?? 0
                     miniStat("Gaining per week", "\(Int(gain.rounded()).formatted()) yd",
                              sub: "need \(Int(need.rounded()).formatted()) yd/wk", tint: gain >= need ? Color.good : Color.behind)

@@ -18,6 +18,19 @@ enum DemoData {
         let seasonStart = cal.date(byAdding: .day, value: -35, to: thisWeek)!
         ProfileStore.shared.profile.trainingStartDate = seasonStart
         SeasonPlanStore.regenerate(context, profile: ProfileStore.shared.profile)
+        defer {
+            // DEMO_PRESTART=1: no swims, training starts next Monday, a trip in February (walkthrough of the new states).
+            if ProcessInfo.processInfo.environment["DEMO_PRESTART"] != nil {
+                for s in (try? context.fetch(FetchDescriptor<SwimSession>())) ?? [] { context.delete(s) }
+                for w in (try? context.fetch(FetchDescriptor<Workout>())) ?? [] { context.delete(w) }
+                ProfileStore.shared.profile.trainingStartDate = AthleteProfile.nextMonday(after: .now)
+                let tripStart = cal.date(byAdding: .day, value: 9, to: AthleteProfile.nextMonday(after: .now))!
+                ProfileStore.shared.profile.trips = [Trip(start: tripStart, end: cal.date(byAdding: .day, value: 13, to: tripStart)!, mode: .noSwim, note: "Work trip")]
+                SeasonPlanStore.regenerate(context, profile: ProfileStore.shared.profile)
+                try? context.save()
+                PlanActions.ensureWeekPlanned(in: context)
+            }
+        }
 
         // (week offset, weekday 1=Sun, minutes, longest yd, total yd, reasons)
         let plan: [(Int, Int, Double, Double, Double, String?)] = [
@@ -69,6 +82,7 @@ enum DemoData {
                             sets: sets, notes: "Skill goal: relaxed breathing\n\n\(Workout.shortVersionPrefix) \(short)")
             context.insert(w)
         }
+        guard ((try? context.fetchCount(FetchDescriptor<ChatMessage>())) ?? 0) == 0 else { try? context.save(); return }
         // An old free-text answer from the previous app (archived, rendered as Markdown).
         let legacyQ = ChatMessage(content: "Make the weekdays a bit easier", isUser: true, timestamp: .now.addingTimeInterval(-40 * 86_400))
         legacyQ.isArchived = true

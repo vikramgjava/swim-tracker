@@ -215,3 +215,45 @@ final class TravelRulesTests: XCTestCase {
         XCTAssertEqual(old.expectedTravelWeeksPerQuarter, 2)
     }
 }
+
+@MainActor
+final class StartDateMigrationTests: XCTestCase {
+    func testMovesStartToDec7WhenNothingSwumAndRemovesEarlyBuiltIns() throws {
+        let cal = Calendar.current
+        let container = try ModelContainer(for: SwimSession.self, Workout.self, SeasonPhase.self, CoachNote.self, ChatMessage.self, EnduranceTarget.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let ctx = container.mainContext
+        let saved = ProfileStore.shared.profile
+        defer { ProfileStore.shared.profile = saved }
+        ProfileStore.shared.profile.trainingStartDate = cal.date(from: DateComponents(year: 2026, month: 11, day: 29))!
+        let early = Workout(scheduledDate: cal.date(from: DateComponents(year: 2026, month: 12, day: 2, hour: 9))!, title: "Built-in", totalDistance: 800, focus: "Technique", effortLevel: "5/10")
+        early.source = WorkoutSource.builtin.rawValue
+        let coach = Workout(scheduledDate: cal.date(from: DateComponents(year: 2026, month: 12, day: 3, hour: 9))!, title: "Coach", totalDistance: 800, focus: "Technique", effortLevel: "5/10")
+        coach.source = WorkoutSource.coach.rawValue
+        ctx.insert(early); ctx.insert(coach)
+        try ctx.save()
+        let d = UserDefaults(suiteName: "mig-\(UUID())")!
+        StartDateMigration.runIfNeeded(ctx, now: cal.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 17))!, defaults: d)
+        XCTAssertEqual(cal.startOfDay(for: ProfileStore.shared.profile.trainingStartDate), cal.date(from: DateComponents(year: 2026, month: 12, day: 7))!)
+        XCTAssertEqual(try ctx.fetch(FetchDescriptor<Workout>()).map(\.title), ["Coach"], "only built-in swims are removed")
+        XCTAssertEqual(SeasonPlanStore.fetch(ctx).first?.startDate, cal.date(from: DateComponents(year: 2026, month: 12, day: 6)), "phases start with the training week")
+        // Runs once.
+        ProfileStore.shared.profile.trainingStartDate = cal.date(from: DateComponents(year: 2026, month: 11, day: 29))!
+        StartDateMigration.runIfNeeded(ctx, now: .now, defaults: d)
+        XCTAssertEqual(cal.component(.day, from: ProfileStore.shared.profile.trainingStartDate), 29)
+    }
+
+    func testKeepsStartWhenAlreadySwimming() throws {
+        let cal = Calendar.current
+        let container = try ModelContainer(for: SwimSession.self, Workout.self, SeasonPhase.self, CoachNote.self, ChatMessage.self, EnduranceTarget.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let saved = ProfileStore.shared.profile
+        defer { ProfileStore.shared.profile = saved }
+        let start = cal.date(from: DateComponents(year: 2026, month: 11, day: 29))!
+        ProfileStore.shared.profile.trainingStartDate = start
+        container.mainContext.insert(SwimSession(date: cal.date(byAdding: .day, value: 1, to: start)!, distance: 1000, duration: 30))
+        StartDateMigration.runIfNeeded(container.mainContext, now: cal.date(from: DateComponents(year: 2026, month: 12, day: 1))!,
+                                       defaults: UserDefaults(suiteName: "mig2-\(UUID())")!)
+        XCTAssertEqual(ProfileStore.shared.profile.trainingStartDate, start)
+    }
+}
