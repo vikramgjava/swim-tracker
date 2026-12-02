@@ -50,7 +50,8 @@ struct StatisticsView: View {
     @ViewBuilder
     private var content: some View {
         let phaseSpecs = phases.map(\.snapshot)
-        let allSwims = ChartSwim.build(from: allSessions)
+        let excluded = PaceFilter.excludedKeys(allSessions)
+        let allSwims = ChartSwim.build(from: allSessions, excluded: excluded)
         let seasonSwimCount = allSessions.filter { $0.date >= profile.seasonStart }.count
         // A new season with almost no swims would empty every chart: fall back to the last 12 months and say so.
         let seasonFallback = range == .season && seasonSwimCount < 3 && allSessions.count > seasonSwimCount
@@ -66,7 +67,7 @@ struct StatisticsView: View {
         let now = Date.now
         let weekly: ([(date: Date, value: Double)]) -> [TechniqueAnalytics.WeekValue] = { TechniqueAnalytics.weekly($0, from: start, to: now) }
         let strokes = weekly(technique.compactMap { s in TechniqueAnalytics.strokesPerLength(s, poolYards: poolYards).map { (s.date, $0) } })
-        let recordSwims = allSessions.map(RecordsComparison.Swim.init)
+        let recordSwims = allSessions.filter { !excluded.contains($0.recordKey) }.map(RecordsComparison.Swim.init)
         let tests = allSessions.filter { $0.isTimeTrial == true }.map { ThresholdPace.Test(date: $0.date, distance: $0.distance, minutes: $0.duration) }
         let weeksInRange = snapshot.metrics.seasonWeeks.filter { $0.weekStart >= SeasonCalendar.weekStart(for: start) }
 
@@ -183,7 +184,8 @@ struct StatisticsView: View {
             // 7. Records and totals (compares its own three windows; not affected by the range control)
             StatQuestion(id: "records", title: "Records and totals",
                          takeaway: "Last 4 weeks, this season and all time side by side. The range control above doesn't change this section.") {
-                RecordsComparisonCard(comparison: RecordsComparison.compute(swims: recordSwims, profile: profile))
+                RecordsComparisonCard(comparison: RecordsComparison.compute(swims: allSessions.map(RecordsComparison.Swim.init), profile: profile, excluded: excluded),
+                                      sessions: allSessions, suspects: PaceFilter.suspects(allSessions))
             } more: {
                 let analysed = allSessions.filter { $0.analysis != nil }.count
                 if analysed > 0 {

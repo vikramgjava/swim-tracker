@@ -120,8 +120,53 @@ struct SessionDetailView: View {
 
     // MARK: - Read Mode
 
+    @State private var dataRefresh = 0
+
+    @ViewBuilder
+    private var dataQualitySection: some View {
+        let _ = dataRefresh
+        let suspect = PaceFilter.suspects(Array(recentSessions)).first { $0.key == session.recordKey }
+        let excludedLabel = RecordExclusions.excluded()[session.recordKey]
+        if let factor = session.poolFixFactor {
+            Section {
+                Label("Pool length fixed: distances × \(factor == 0.5 ? "½" : String(format: "%g", factor)). Apple Health is unchanged.", systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(Color.good)
+                Button("Undo Pool Length Fix") { session.undoPoolFix(); try? modelContext.save(); dataRefresh += 1 }
+            }
+        } else if let suspect {
+            Section {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("Pool length looks wrong", systemImage: "exclamationmark.triangle.fill")
+                        .font(.headline).foregroundStyle(Color.behind)
+                    Text("This swim reads \(formatPace(suspect.pace / 60))/100 yd against your usual \(formatPace(suspect.usualPace / 60)) around then: \(suspect.lengthText). It's left out of records and pace charts until you decide.")
+                        .font(.subheadline)
+                }
+                Button {
+                    session.applyPoolFix(factor: suspect.factor)
+                    try? modelContext.save()
+                    Haptics.success()
+                    dataRefresh += 1
+                } label: {
+                    Label("Fix Pool Length (\(Int(session.distance).formatted()) → \(Int((session.distance * suspect.factor).rounded()).formatted()) yd)", systemImage: "wrench.adjustable")
+                }
+                Button("The Numbers Are Right") {
+                    RecordExclusions.markVerified(session.recordKey)
+                    dataRefresh += 1
+                }
+            } footer: {
+                Text("Fixing rescales this swim's distances and paces in SwimTracker only, and can be undone.")
+            }
+        } else if excludedLabel != nil {
+            Section {
+                Label("Left out of records and pace statistics", systemImage: "hand.thumbsdown")
+                Button("Use in Records Again") { RecordExclusions.restore(session.recordKey); dataRefresh += 1 }
+            }
+        }
+    }
+
     @ViewBuilder
     private var readContent: some View {
+        dataQualitySection
         Section("Session Details") {
             LabeledContent("Date") {
                 Text(session.date, style: .date)

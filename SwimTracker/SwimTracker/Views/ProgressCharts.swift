@@ -22,8 +22,10 @@ struct ChartSwim: Identifiable {
     var hasHeartRate: Bool = false
 
     @MainActor
-    static func build(from sessions: [SwimSession]) -> [ChartSwim] {
+    /// `excluded`: swims left out of pace statistics (wrong pool length, or the athlete said "this looks wrong").
+    static func build(from sessions: [SwimSession], excluded: Set<String> = []) -> [ChartSwim] {
         sessions.enumerated().map { i, s in
+            let paceOK = !excluded.contains(s.recordKey)
             let detail = s.detailedData
             let longestSet = detail?.longestContinuousSet
             let longestPace: Double? = {
@@ -32,7 +34,7 @@ struct ChartSwim: Identifiable {
                 }
                 return nil
             }()
-            let hrReliable = detail.flatMap(HeartRateSummary.from)?.isReliable ?? false
+            let hrReliable = paceOK && (detail.flatMap(HeartRateSummary.from)?.isReliable ?? false)
             let paced: [(Double, Int)] = !hrReliable ? [] : (detail?.sets ?? []).compactMap { set in
                 guard let hr = set.averageHeartRate, set.totalDistance >= 100, set.totalDuration > 0 else { return nil }
                 return ((set.totalDuration / 60) / (set.totalDistance / 100), hr)
@@ -41,14 +43,14 @@ struct ChartSwim: Identifiable {
                 id: i, date: s.date, distance: s.distance, minutes: s.duration,
                 longest: s.longestContinuousDistance,
                 longestMinutes: longestSet.map { $0.totalDuration / 60 },
-                longestPace: longestPace,
+                longestPace: paceOK ? longestPace : nil,
                 setPacesWithHR: paced,
                 reasons: StopReason.parse(s.stopReason),
                 isOpenWater: s.isOpenWaterSwim,
                 waterTempF: s.waterTemperatureF,
                 isTimeTrial: s.isTimeTrial ?? false,
                 effort: s.difficulty,
-                avgPace: detail?.averagePace ?? (s.distance > 0 && s.duration > 0 ? s.duration / (s.distance / 100) : nil),
+                avgPace: !paceOK ? nil : detail?.averagePace ?? (s.distance > 0 && s.duration > 0 ? s.duration / (s.distance / 100) : nil),
                 hasHeartRate: detail?.averageHeartRate != nil
             )
         }

@@ -265,7 +265,8 @@ struct DashboardView: View {
     }
 
     private func personalRecords(metrics: TrainingMetrics) -> [PersonalRecord] {
-        let swims = sessions.map { s in
+        let excluded = PaceFilter.excludedKeys(Array(sessions))
+        let swims = sessions.filter { !excluded.contains($0.recordKey) }.map { s in
             PersonalRecords.Swim(date: s.date, distance: s.distance, minutes: s.duration, longest: s.longestContinuousDistance,
                                  setPaces: (s.detailedData?.sets ?? []).map { (distance: $0.totalDistance, seconds: $0.totalDuration) },
                                  laps: RecordsComparison.Swim(s).sets)

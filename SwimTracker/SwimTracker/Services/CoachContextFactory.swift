@@ -74,7 +74,8 @@ enum CoachContextFactory {
     static func historyBlock(sessions: [SwimSession], profile: AthleteProfile, now: Date = .now) -> String {
         var lines = ["HISTORY (all logged swims):"]
         lines.append("  Swims logged: \(sessions.count), total \(Int(sessions.reduce(0) { $0 + $1.distance }).formatted()) yd")
-        if let best = sessions.max(by: { $0.longestContinuousDistance < $1.longestContinuousDistance }), best.longestContinuousDistance > 0 {
+        let excluded = PaceFilter.excludedKeys(sessions)
+        if let best = sessions.filter({ !excluded.contains($0.recordKey) }).max(by: { $0.longestContinuousDistance < $1.longestContinuousDistance }), best.longestContinuousDistance > 0 {
             lines.append("  Best continuous swim ever: \(Int(best.longestContinuousDistance)) yd on \(CoachPromptBuilder.iso(best.date))")
         }
         if let last = sessions.first {

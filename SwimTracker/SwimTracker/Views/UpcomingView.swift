@@ -228,7 +228,7 @@ enum PlanActions {
                                              profile: profile, phases: specs)
         try WeekPlanner.generate(in: context, profile: profile, phases: specs, metrics: snapshot.metrics,
                                  currentLevel: snapshot.projection.currentLevel ?? snapshot.metrics.currentLongestContinuous,
-                                 previousBest: sessions.map(\.longestContinuousDistance).max(),
+                                 previousBest: { let ex = PaceFilter.excludedKeys(sessions); return sessions.filter { !ex.contains($0.recordKey) }.map(\.longestContinuousDistance).max() }(),
                                  thresholdSecondsPer100: ThresholdPace.series(sessions.filter { $0.isTimeTrial == true }
                                      .map { ThresholdPace.Test(date: $0.date, distance: $0.distance, minutes: $0.duration) }).last?.secondsPer100)
     }

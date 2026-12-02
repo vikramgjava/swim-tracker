@@ -11,6 +11,7 @@ struct LapData: Codable, Identifiable {
     var pace: Double?           // minutes per 100 yards
     var strokeType: String?     // "Freestyle", "Backstroke", etc.
     var heartRate: Int?         // average bpm for this lap
+    var startOffset: TimeInterval? = nil // seconds from the workout start (imports from Dec 2026), so short wall rests can be measured
 }
 
 struct SwimSet: Codable, Identifiable {
@@ -71,6 +72,13 @@ final class SwimSession {
     var waterTemperatureF: Double? // °F, from Apple Watch or entered by hand
     var locationName: String? // optional, e.g. "Aquatic Park"
     var isTimeTrial: Bool? // a timed test swim (e.g. 1,000 yd for time)
+    /// Set when the athlete fixed a wrong Watch pool length (e.g. 0.5 for 50 m recorded in a 25 m pool); originals kept for undo.
+    var poolFixFactor: Double?
+    var originalDistance: Double?
+    var originalDetailedDataJSON: String?
+
+    /// Stable identity for settings that refer to a swim (records exclusions).
+    var recordKey: String { healthKitId ?? "\(Int(date.timeIntervalSince1970))-\(Int(distance))" }
 
     /// Longest continuous swim distance (no rest). Uses detailed set data if available, falls back to total session distance.
     var longestContinuousDistance: Double {

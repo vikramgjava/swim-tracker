@@ -3,7 +3,12 @@ import SwiftUI
 /// Records and totals side by side: last 4 weeks, this season, all time.
 struct RecordsComparisonCard: View {
     let comparison: RecordsComparison
+    var sessions: [SwimSession] = []
+    var suspects: [DataQuality.PoolSuspect] = []
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var openSwim: SwimSession?
+    @State private var confirmExclude: (key: String, label: String)?
+    @State private var refresh = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -18,12 +23,47 @@ struct RecordsComparisonCard: View {
                     ForEach(comparison.totals) { gridRow($0) }
                 }
             }
-            Text("Paces are per 100 yd. Fastest 100/500/1,000 count only non-stop efforts of at least that distance from Apple Watch lengths, leaving out lengths that look like a detection glitch (a different length, under 1:00/100 yd, or far faster than the rest of the swim). Best swim pace is a whole swim of 500 yd or more; average pace includes rests.")
+            if !suspects.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("Left out of records and pace charts: pool length looks wrong", systemImage: "exclamationmark.triangle.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.behind)
+                    ForEach(suspects) { sus in
+                        Button {
+                            openSwim = sessions.first { $0.recordKey == sus.key }
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(sus.date.formatted(.dateTime.month(.abbreviated).day().year())).font(.subheadline.weight(.medium))
+                                    Text("\(formatPace(sus.pace / 60))/100 vs your usual \(formatPace(sus.usualPace / 60)); \(sus.lengthText)")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Text("Review").font(.subheadline.weight(.semibold))
+                            }
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .insetStyle()
+            }
+            Text("Tap a record to open the swim behind it, or to leave it out if it looks wrong. Paces are per 100 yd. Fastest 100/500/1,000 count only non-stop efforts of at least that distance from Apple Watch lengths, leave out lengths that look like a detection glitch, and must be within 25% of your usual pace in the surrounding 8 weeks (timed tests excepted). Best swim pace is a whole swim of 500 yd or more; average pace includes rests.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .cardStyle()
+        .navigationDestination(item: $openSwim) { SessionDetailView(session: $0) }
+        .confirmationDialog("Leave this swim out of records and pace statistics?", isPresented: Binding(get: { confirmExclude != nil }, set: { if !$0 { confirmExclude = nil } }),
+                            titleVisibility: .visible) {
+            Button("Leave It Out", role: .destructive) {
+                if let c = confirmExclude { RecordExclusions.exclude(c.key, label: c.label); refresh += 1; Haptics.success() }
+            }
+        } message: {
+            Text("Its yards still count in totals. You can bring it back in Settings → Swims Left Out of Records.")
+        }
     }
 
     private func header(_ title: String) -> some View {
@@ -45,11 +85,23 @@ struct RecordsComparisonCard: View {
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(Array(row.cells.enumerated()), id: \.offset) { _, cell in
-                cellView(cell)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+                if let key = cell.swimKey, let swim = sessions.first(where: { $0.recordKey == key }) {
+                    Menu {
+                        Button("Open the Swim", systemImage: "arrow.up.right") { openSwim = swim }
+                        Button("This Looks Wrong", systemImage: "hand.thumbsdown") {
+                            confirmExclude = (key, "\(row.title) \(cell.text), \(swim.date.formatted(date: .abbreviated, time: .omitted))")
+                        }
+                    } label: {
+                        cellView(cell).frame(maxWidth: .infinity, alignment: .trailing).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    cellView(cell)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
             }
         }
-        .accessibilityElement(children: .ignore)
+        .accessibilityElement(children: .contain)
         .accessibilityLabel(accessibilityText(row))
     }
 

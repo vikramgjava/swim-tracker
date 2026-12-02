@@ -2,7 +2,12 @@ import Foundation
 
 /// Robust best paces from lap data, guarding against lap-detection artefacts.
 enum BestEfforts {
-    struct Lap: Equatable { var distance: Double; var seconds: Double }
+    struct Lap: Equatable {
+        var distance: Double
+        var seconds: Double
+        /// Measured rest at the wall before this length, inside a set (0 when unknown).
+        var gapBefore: Double = 0
+    }
 
     /// Fastest believable pace for 100 yd (60 s/100 yd); anything faster is treated as a glitch.
     static let fastestPlausibleSecondsPer100: Double = 60
@@ -27,7 +32,8 @@ enum BestEfforts {
     }
 
     /// Fastest seconds per 100 yd over at least `distance`, from consecutive valid lengths inside one continuous set.
-    static func bestPace(sets: [[Lap]], over distance: Double) -> Double? {
+    /// `restScale` stretches swimming time for swims whose short wall rests weren't measured (1 = none).
+    static func bestPace(sets: [[Lap]], over distance: Double, restScale: Double = 1) -> Double? {
         let all = sets.flatMap { $0 }
         guard !all.isEmpty else { return nil }
         let mask = validMask(all)
@@ -39,9 +45,11 @@ enum BestEfforts {
             var i = 0
             while i < set.count {
                 var d = 0.0, s = 0.0, j = i
-                while j < set.count, valid[j], d < distance { d += set[j].distance; s += set[j].seconds; j += 1 }
+                while j < set.count, valid[j], d < distance {
+                    d += set[j].distance; s += set[j].seconds + (j > i ? set[j].gapBefore : 0); j += 1
+                }
                 if d >= distance * 0.999, s > 0 {
-                    let pace = s / d * 100
+                    let pace = s * restScale / d * 100
                     if best == nil || pace < best! { best = pace }
                 }
                 i += 1
@@ -70,6 +78,7 @@ struct RecordsComparison {
         /// e.g. "Best ever" or "92% of best"; nil when not worth saying.
         var marker: String?
         var isBest: Bool = false
+        var swimKey: String? = nil
     }
 
     struct Row: Identifiable, Equatable {
@@ -87,14 +96,24 @@ struct RecordsComparison {
         var minutes: Double
         var longest: Double
         var sets: [[BestEfforts.Lap]]
+        var key: String = ""
+        var isTimeTrial = false
+        /// > 1 when the workout took longer than its lengths and set rests add up to (short wall rests not recorded).
+        var restScale: Double = 1
+        var shape: DataQuality.SwimShape? = nil
     }
 
-    static func compute(swims: [Swim], profile: AthleteProfile, now: Date = .now) -> RecordsComparison {
+    /// The swims behind a value, for "open the swim" and "this looks wrong".
+    func source(_ row: Row, _ window: Window) -> String? { row.cells[window.rawValue].swimKey }
+
+    static func compute(swims allSwims: [Swim], profile: AthleteProfile, excluded: Set<String> = [], now: Date = .now) -> RecordsComparison {
+        let swims = allSwims.filter { !excluded.contains($0.key) }
+        let shapes = allSwims.compactMap(\.shape).filter { !excluded.contains($0.key) }
         let starts: [Date?] = [StatsRange.fourWeeks.start(profile: profile, earliest: nil, now: now), profile.seasonStart, nil]
         let windows = starts.map { s in swims.filter { s == nil || $0.date >= s! } }
 
         func row(_ title: String, lowerIsBetter: Bool, hint: String, format: (Double) -> String,
-                 _ best: ([Swim]) -> (Double, Date)?) -> Row {
+                 _ best: ([Swim]) -> (Double, Date, String?)?) -> Row {
             let values = windows.map(best)
             let allTime = values[2]?.0
             let cells: [Cell] = values.enumerated().map { i, v in
@@ -106,39 +125,48 @@ struct RecordsComparison {
                     if ratio >= 0.999 { marker = "Best ever"; isBest = true }
                     else if ratio >= 0.85 { marker = "\(Int((ratio * 100).rounded(.down)))% of best" }
                 }
-                return Cell(value: v.0, text: format(v.0), date: v.1, marker: marker, isBest: isBest)
+                return Cell(value: v.0, text: format(v.0), date: v.1, marker: marker, isBest: isBest, swimKey: v.2)
             }
             return Row(title: title, cells: cells)
         }
 
-        func fastest(_ distance: Double) -> ([Swim]) -> (Double, Date)? {
+        // A best pace must also be believable against the athlete's usual pace in the surrounding 8 weeks.
+        func believable(_ pace: Double, _ s: Swim) -> Bool {
+            guard let shape = s.shape else { return true }
+            return DataQuality.isBelievable(pace: pace, swim: shape, among: shapes)
+        }
+        func fastest(_ distance: Double) -> ([Swim]) -> (Double, Date, String?)? {
             { list in
-                list.compactMap { s in BestEfforts.bestPace(sets: s.sets, over: distance).map { ($0, s.date) } }
-                    .min { $0.0 < $1.0 }
+                list.compactMap { s -> (Double, Date, String?)? in
+                    guard let p = BestEfforts.bestPace(sets: s.sets, over: distance, restScale: s.restScale), believable(p, s) else { return nil }
+                    return (p, s.date, s.key)
+                }
+                .min { $0.0 < $1.0 }
             }
         }
         let paceFormat: (Double) -> String = { formatPace($0 / 60) }
 
         var records: [Row] = [
             row("Longest continuous", lowerIsBetter: false, hint: "No swims", format: { "\(Int($0).formatted()) yd" }) { list in
-                list.filter { $0.longest > 0 }.max { $0.longest < $1.longest }.map { ($0.longest, $0.date) }
+                list.filter { $0.longest > 0 }.max { $0.longest < $1.longest }.map { ($0.longest, $0.date, $0.key) }
             },
             row("Fastest 100", lowerIsBetter: true, hint: "Needs Watch laps", format: paceFormat, fastest(100)),
             row("Fastest 500", lowerIsBetter: true, hint: "None non-stop", format: paceFormat, fastest(500)),
             row("Fastest 1,000", lowerIsBetter: true, hint: "None non-stop", format: paceFormat, fastest(1000)),
         ]
         records.append(row("Biggest swim", lowerIsBetter: false, hint: "No swims", format: { "\(Int($0).formatted()) yd" }) { list in
-            list.max { $0.distance < $1.distance }.map { ($0.distance, $0.date) }
+            list.max { $0.distance < $1.distance }.map { ($0.distance, $0.date, $0.key) }
         })
         records.append(row("Best swim pace", lowerIsBetter: true, hint: "No 500+ swim", format: paceFormat) { list in
             list.filter { $0.distance >= 500 && $0.minutes > 0 }
-                .map { ($0.minutes * 60 / $0.distance * 100, $0.date) }
-                .filter { $0.0 >= BestEfforts.fastestPlausibleSecondsPer100 }
+                .map { ($0.minutes * 60 / $0.distance * 100, $0.date, Optional($0.key), $0) }
+                .filter { $0.0 >= BestEfforts.fastestPlausibleSecondsPer100 && believable($0.0 * 0.85, $0.3) }
                 .min { $0.0 < $1.0 }
+                .map { ($0.0, $0.1, $0.2) }
         })
         records.append(row("Biggest week", lowerIsBetter: false, hint: "No swims", format: { "\(Int($0).formatted()) yd" }) { list in
             Dictionary(grouping: list) { SeasonCalendar.weekStart(for: $0.date) }
-                .map { ($0.value.reduce(0) { $0 + $1.distance }, $0.key) }
+                .map { ($0.value.reduce(0) { $0 + $1.distance }, $0.key, String?.none) }
                 .max { $0.0 < $1.0 }
         })
 
@@ -173,10 +201,27 @@ struct RecordsComparison {
 extension RecordsComparison.Swim {
     @MainActor
     init(_ s: SwimSession) {
-        self.init(date: s.date, distance: s.distance, minutes: s.duration, longest: s.longestContinuousDistance,
-                  sets: (s.detailedData?.sets ?? []).map { set in
-                      set.laps.isEmpty ? [BestEfforts.Lap(distance: set.totalDistance, seconds: set.totalDuration)]
-                                       : set.laps.map { BestEfforts.Lap(distance: $0.distance, seconds: $0.duration) }
-                  })
+        let detail = s.detailedData
+        let sets: [[BestEfforts.Lap]] = (detail?.sets ?? []).map { set in
+            guard !set.laps.isEmpty else { return [BestEfforts.Lap(distance: set.totalDistance, seconds: set.totalDuration)] }
+            return set.laps.enumerated().map { i, lap in
+                var gap = 0.0
+                if i > 0, let start = lap.startOffset, let prevStart = set.laps[i - 1].startOffset {
+                    gap = max(start - prevStart - set.laps[i - 1].duration, 0)
+                }
+                return BestEfforts.Lap(distance: lap.distance, seconds: lap.duration, gapBefore: gap)
+            }
+        }
+        // Short wall rests weren't recorded before lap start times were stored: estimate them from the workout length.
+        var scale = 1.0
+        let lapsHaveStarts = detail?.sets.flatMap(\.laps).contains { $0.startOffset != nil } ?? false
+        if let detail, !lapsHaveStarts, !detail.sets.flatMap(\.laps).isEmpty {
+            let swimming = detail.sets.reduce(0) { $0 + $1.totalDuration }
+            let rests = detail.sets.dropLast().reduce(0) { $0 + $1.restAfter }
+            let hidden = s.duration * 60 - swimming - rests
+            if swimming > 0, hidden > swimming * 0.1 { scale = min(1 + hidden / swimming, 1.5) }
+        }
+        self.init(date: s.date, distance: s.distance, minutes: s.duration, longest: s.longestContinuousDistance, sets: sets,
+                  key: s.recordKey, isTimeTrial: s.isTimeTrial == true, restScale: scale, shape: DataQuality.SwimShape(s))
     }
 }

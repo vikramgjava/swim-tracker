@@ -221,7 +221,8 @@ class HealthKitManager {
                 swolf: swolf,
                 pace: pace,
                 strokeType: strokeType,
-                heartRate: avgHR
+                heartRate: avgHR,
+                startOffset: lapStart.timeIntervalSince(startDate)
             )
             laps.append(lap)
             lapEndTimes.append(lapEnd)

@@ -51,6 +51,7 @@ struct SettingsView: View {
                     Text("Shown on open water days and in the open water phases. Only the station id is sent to NOAA.")
                 }
                 planSection
+                RecordExclusionsSection()
                 ClaudeBridgeSection()
                 aboutAppSection
             }
@@ -384,5 +385,56 @@ struct WeekdayPicker: View {
     private var orderedDays: [Int] {
         let first = Calendar.current.firstWeekday
         return (0..<7).map { (first - 1 + $0) % 7 + 1 }
+    }
+}
+
+
+/// Settings → Swims left out of records: the athlete's exclusions and swims that look wrongly recorded.
+struct RecordExclusionsSection: View {
+    @Query(sort: \SwimSession.date, order: .reverse) private var sessions: [SwimSession]
+    @State private var refresh = 0
+
+    var body: some View {
+        let _ = refresh
+        let excluded = RecordExclusions.excluded()
+        let suspects = PaceFilter.suspects(Array(sessions))
+        let fixed = sessions.filter { $0.poolFixFactor != nil }
+        if !excluded.isEmpty || !suspects.isEmpty || !fixed.isEmpty {
+            Section {
+                ForEach(suspects) { sus in
+                    if let swim = sessions.first(where: { $0.recordKey == sus.key }) {
+                        NavigationLink {
+                            SessionDetailView(session: swim)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("\(sus.date.formatted(date: .abbreviated, time: .omitted)) · pool length looks wrong")
+                                Text("\(formatPace(sus.pace / 60))/100 vs usual \(formatPace(sus.usualPace / 60)); \(sus.lengthText)")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+                ForEach(excluded.sorted(by: { $0.value < $1.value }), id: \.key) { key, label in
+                    HStack {
+                        Text(label)
+                        Spacer()
+                        Button("Restore") { RecordExclusions.restore(key); refresh += 1 }
+                            .buttonStyle(.borderless)
+                    }
+                }
+                ForEach(fixed) { swim in
+                    HStack {
+                        Text("\(swim.date.formatted(date: .abbreviated, time: .omitted)) · pool length fixed")
+                        Spacer()
+                        Button("Undo") { swim.undoPoolFix(); try? swim.modelContext?.save(); refresh += 1 }
+                            .buttonStyle(.borderless)
+                    }
+                }
+            } header: {
+                Text("Swims Left Out of Records")
+            } footer: {
+                Text("Left-out swims still count in your totals. Swims whose pool length looks wrong are left out of records and pace charts until you fix or confirm them.")
+            }
+        }
     }
 }
