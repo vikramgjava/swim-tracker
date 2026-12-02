@@ -125,6 +125,11 @@ struct OnboardingView: View {
     private var startStep: some View {
         Group {
             Section {
+                DatePicker("When do you start?", selection: $store.profile.trainingStartDate, in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
+            } footer: {
+                Text("Nothing is planned or counted before this day. Week one starts here.")
+            }
+            Section {
                 Stepper(value: Binding(
                     get: { store.profile.currentLongestOverride ?? 0 },
                     set: { store.profile.currentLongestOverride = $0 > 0 ? $0 : nil }
@@ -190,7 +195,7 @@ struct OnboardingView: View {
         if !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             APIKeyStore.apiKey = apiKey
         }
-        store.profile.trainingStartDate = SeasonCalendar.weekStart(for: .now)
+        store.profile.trainingStartDate = Calendar.current.startOfDay(for: max(store.profile.trainingStartDate, Calendar.current.startOfDay(for: .now)))
         SeasonPlanStore.regenerate(modelContext, profile: store.profile)
         PlanActions.ensureWeekPlanned(in: modelContext)
         Haptics.success()

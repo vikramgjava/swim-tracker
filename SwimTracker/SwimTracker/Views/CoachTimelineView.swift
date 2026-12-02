@@ -71,6 +71,7 @@ struct CoachTimelineView: View {
     @State private var showEarlier = false
     @State private var adjustment: CoachAdjustment?
     @State private var confirmFresh = false
+    @State private var showTrip = false
 
     private var profile: AthleteProfile { ProfileStore.shared.profile }
 
@@ -136,6 +137,7 @@ struct CoachTimelineView: View {
             }
             .sheet(isPresented: $showKnows) { CoachKnowsView() }
             .sheet(isPresented: $showSettings) { SettingsView() }
+            .sheet(isPresented: $showTrip) { TripEditor() }
             .sheet(item: $adjustment) { adj in
                 AdjustmentSheet(adjustment: adj).presentationDetents([.medium, .large])
             }
@@ -278,7 +280,9 @@ struct CoachTimelineView: View {
                     }
                     Menu {
                         ForEach(CoachAdjustment.allCases) { adj in
-                            Button(adj.label, systemImage: adj.systemImage) { adjustment = adj }
+                            Button(adj == .travelling ? "I'm travelling" : adj.label, systemImage: adj.systemImage) {
+                                if adj == .travelling { showTrip = true } else { adjustment = adj }
+                            }
                         }
                     } label: {
                         Label("Life happens", systemImage: "arrow.triangle.branch")

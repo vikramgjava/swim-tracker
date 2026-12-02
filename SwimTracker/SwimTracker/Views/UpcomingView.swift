@@ -54,10 +54,29 @@ struct UpcomingView: View {
     var body: some View {
         NavigationStack {
             List {
+                let today = Calendar.current.startOfDay(for: .now)
+                if !profile.hasStarted() {
+                    Section {
+                        PreStartCard(profile: profile, firstWeek: [])
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                    }
+                }
+                if let trip = profile.trips.first(where: { $0.end >= today && $0.start <= (Calendar.current.date(byAdding: .day, value: 14, to: today) ?? today) && $0.mode != .normal }) {
+                    Section {
+                        TripCard(trip: trip)
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                    }
+                }
                 Section {
                     WeekStrip(workouts: thisWeek, sessions: Array(sessions.prefix(30)), profile: profile)
                         .padding(.vertical, 6)
-                    if thisWeek.isEmpty {
+                    if thisWeek.isEmpty && !profile.hasStarted() {
+                        Text("Nothing this week: training starts \(profile.trainingStartDate.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())). Week one is under Coming Up.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    } else if thisWeek.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("No swims planned this week yet.")
                                 .font(.headline)
@@ -117,6 +136,8 @@ struct UpcomingView: View {
                         }
                     }
                 }
+
+                TripsSection(showBudget: false)
 
                 if let phase = SeasonPlanner.currentPhase(in: phases.map(\.snapshot))?.kind,
                    phase == .build || phase == .openWater || phase == .taper {

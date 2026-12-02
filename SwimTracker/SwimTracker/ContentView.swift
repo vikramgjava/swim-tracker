@@ -38,6 +38,11 @@ struct ContentView: View {
         .preferredColorScheme(AppAppearance(rawValue: appearance)?.colorScheme)
         .task {
             UnitMigration.migrateIfNeeded(modelContext: modelContext)
+            #if DEBUG
+            if !DemoData.isRequested, didOnboard { StartDateMigration.runIfNeeded(modelContext) }
+            #else
+            if didOnboard { StartDateMigration.runIfNeeded(modelContext) }
+            #endif
             SeasonPlanStore.ensurePlan(modelContext, profile: ProfileStore.shared.profile)
             #if DEBUG
             if DemoData.isRequested { didOnboard = true }

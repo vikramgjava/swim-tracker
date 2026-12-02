@@ -110,6 +110,8 @@
 		C05AAEBDCCBBB13ABB21F3B6 /* StatsExtrasTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FB303E8511AE61B0BD256F /* StatsExtrasTests.swift */; };
 		B100027A07DFA3B19D88F55E /* DataQuality.swift in Sources */ = {isa = PBXBuildFile; fileRef = B000027A07DFA3B19D88F55E /* DataQuality.swift */; };
 		C03952640B06567173F08F57 /* DataQualityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C06731AF29F4EDC8FE677BD6 /* DataQualityTests.swift */; };
+		B1EF74E896362583A937EEDA /* TripViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0EF74E896362583A937EEDA /* TripViews.swift */; };
+		C025E5133D8B569AD1630D26 /* TravelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C05738C8ADC90C03542D1AF3 /* TravelTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -229,6 +231,8 @@
 		C0FB303E8511AE61B0BD256F /* StatsExtrasTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsExtrasTests.swift; sourceTree = "<group>"; };
 		B000027A07DFA3B19D88F55E /* DataQuality.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataQuality.swift; sourceTree = "<group>"; };
 		C06731AF29F4EDC8FE677BD6 /* DataQualityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataQualityTests.swift; sourceTree = "<group>"; };
+		B0EF74E896362583A937EEDA /* TripViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripViews.swift; sourceTree = "<group>"; };
+		C05738C8ADC90C03542D1AF3 /* TravelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TravelTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -292,6 +296,7 @@
 		A1B2C3D400000023 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				B0EF74E896362583A937EEDA /* TripViews.swift */,
 				B06EF508923FCAF74ABF87D7 /* StatsExtrasViews.swift */,
 				B05E533E729BF929B085FAFE /* CoachTimelineView.swift */,
 				B07DC34C33AE54A32889DEAF /* MonthlyProgressViews.swift */,
@@ -397,6 +402,7 @@
 		C0DB0F6F37EBEB6EA0948912 /* SwimTrackerTests */ = {
 			isa = PBXGroup;
 			children = (
+				C05738C8ADC90C03542D1AF3 /* TravelTests.swift */,
 				C06731AF29F4EDC8FE677BD6 /* DataQualityTests.swift */,
 				C0FB303E8511AE61B0BD256F /* StatsExtrasTests.swift */,
 				C0254811371239505A721D44 /* CoachTimelineTests.swift */,
@@ -525,6 +531,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B1EF74E896362583A937EEDA /* TripViews.swift in Sources */,
 				B100027A07DFA3B19D88F55E /* DataQuality.swift in Sources */,
 				B16EF508923FCAF74ABF87D7 /* StatsExtrasViews.swift in Sources */,
 				B16EF06BFD7FEB66AD83C02A /* StatsExtras.swift in Sources */,
@@ -609,6 +616,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C025E5133D8B569AD1630D26 /* TravelTests.swift in Sources */,
 				C03952640B06567173F08F57 /* DataQualityTests.swift in Sources */,
 				C05AAEBDCCBBB13ABB21F3B6 /* StatsExtrasTests.swift in Sources */,
 				C0A8A54511BA6FB2B2C56A60 /* CoachTimelineTests.swift in Sources */,

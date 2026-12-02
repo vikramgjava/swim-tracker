@@ -1,6 +1,45 @@
 import Foundation
 import Observation
 
+/// A work trip: dates (inclusive) and what training is possible.
+struct Trip: Codable, Equatable, Identifiable, Hashable {
+    enum Mode: String, Codable, CaseIterable, Identifiable {
+        case noSwim, hotelPool, normal, openWater
+        var id: String { rawValue }
+        var label: String {
+            switch self {
+            case .noSwim: return "No swimming"
+            case .hotelPool: return "Hotel pool, short swims"
+            case .normal: return "Normal training"
+            case .openWater: return "Open water possible"
+            }
+        }
+        var systemImage: String {
+            switch self {
+            case .noSwim: return "airplane"
+            case .hotelPool: return "building.2"
+            case .normal: return "figure.pool.swim"
+            case .openWater: return "water.waves"
+            }
+        }
+        /// Trips that interrupt swimming (no streak penalty, re-entry afterwards).
+        var interruptsTraining: Bool { self == .noSwim || self == .hotelPool }
+    }
+    var id = UUID()
+    var start: Date
+    var end: Date
+    var mode: Mode = .noSwim
+    var note: String = ""
+
+    func contains(_ day: Date) -> Bool {
+        let cal = Calendar.current
+        let d = cal.startOfDay(for: day)
+        return d >= cal.startOfDay(for: start) && d <= cal.startOfDay(for: end)
+    }
+
+    var days: Int { (Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: start), to: Calendar.current.startOfDay(for: end)).day ?? 0) + 1 }
+}
+
 /// Pool distance unit. The app stores and shows distances in yards; the unit tells the coach what pool you swim in.
 enum PoolUnit: String, Codable, CaseIterable, Identifiable {
     case yards
@@ -64,6 +103,12 @@ struct AthleteProfile: Codable, Equatable {
     /// Send the coming week's swims to the Apple Watch automatically.
     var autoSendToWatch: Bool = false
 
+    // Travel
+    /// Trips with known dates.
+    var trips: [Trip] = []
+    /// Work travel expected before dates are known (weeks per quarter); the projection budgets for it.
+    var expectedTravelWeeksPerQuarter: Int = 2
+
     static let defaultModel = "claude-opus-5-5"
     /// Earlier default; migrated to the new default unless the user picked something else.
     static let previousDefaultModel = "claude-sonnet-5-5"
@@ -85,7 +130,7 @@ struct AthleteProfile: Codable, Equatable {
             qualifyingMinutesPerMile: 40,
             goalDistance: 3200,
             goalDate: date(2027, 8, 28),
-            trainingStartDate: SeasonCalendar.weekStart(for: .now),
+            trainingStartDate: nextMonday(after: .now),
             poolLength: 25,
             poolUnit: .yards,
             poolLengthChangedAt: nil,
@@ -140,6 +185,7 @@ struct AthleteProfile: Codable, Equatable {
         case strengthDays, heavyLegDays, minimumWeekSwims, minimumSwimMinutes, currentLongestOverride
         case athleteNotes, aiModel, workoutRemindersEnabled, workoutReminderHour, weeklyCheckInEnabled
         case waterTempStation, tideStation, currentStation, autoSendToWatch
+        case trips, expectedTravelWeeksPerQuarter
     }
 
     /// Tolerant decoding: any field missing from an older saved profile falls back to the default.
@@ -172,7 +218,26 @@ struct AthleteProfile: Codable, Equatable {
         tideStation = (try? c.decodeIfPresent(String.self, forKey: .tideStation)).flatMap { $0 } ?? d.tideStation
         currentStation = (try? c.decodeIfPresent(String.self, forKey: .currentStation)).flatMap { $0 } ?? d.currentStation
         autoSendToWatch = (try? c.decodeIfPresent(Bool.self, forKey: .autoSendToWatch)).flatMap { $0 } ?? d.autoSendToWatch
+        trips = (try? c.decodeIfPresent([Trip].self, forKey: .trips)).flatMap { $0 } ?? []
+        expectedTravelWeeksPerQuarter = (try? c.decodeIfPresent(Int.self, forKey: .expectedTravelWeeksPerQuarter)).flatMap { $0 } ?? d.expectedTravelWeeksPerQuarter
     }
+
+    /// Monday on or after the day after `date` (the default training start for a new season).
+    static func nextMonday(after date: Date) -> Date {
+        let cal = Calendar.current
+        var d = cal.startOfDay(for: cal.date(byAdding: .day, value: 1, to: date) ?? date)
+        while cal.component(.weekday, from: d) != 2 { d = cal.date(byAdding: .day, value: 1, to: d) ?? d }
+        return d
+    }
+
+    /// True once the training start day has come.
+    func hasStarted(_ now: Date = .now) -> Bool { now >= Calendar.current.startOfDay(for: trainingStartDate) }
+
+    /// The declared trip covering this day, if any.
+    func trip(on day: Date) -> Trip? { trips.first { $0.contains(day) } }
+
+    /// Share of weeks budgeted for travel (2 per quarter = 2/13).
+    var travelFraction: Double { min(Double(max(expectedTravelWeeksPerQuarter, 0)) / 13, 0.5) }
 
     // MARK: - Derived
 

@@ -97,6 +97,13 @@ final class WatchScheduler {
 
     func isSent(_ workout: Workout) -> Bool { sent[workout.id.uuidString] == CoachPromptBuilder.iso(workout.scheduledDate) }
 
+    /// Forgets "sent" marks for days before `date`.
+    func sentClear(before date: Date) {
+        let cutoff = CoachPromptBuilder.iso(date)
+        sent = sent.filter { $0.value >= cutoff }
+        UserDefaults.standard.set(sent, forKey: Self.sentKey)
+    }
+
     /// Asks once; returns true when the app may schedule workouts.
     func authorize() async -> Bool {
         let scheduler = WorkoutScheduler.shared
@@ -196,5 +203,18 @@ struct WatchSendSection: View {
         }
         .cardStyle()
         .workoutPreview(spec.plan, isPresented: $showPreview)
+    }
+}
+
+extension WatchScheduler {
+    /// Removes workouts this app scheduled on the Watch for days before `date` (e.g. before the training start).
+    func removeScheduled(before date: Date) async {
+        guard isSupported else { return }
+        let cal = Calendar.current
+        for item in await WorkoutScheduler.shared.scheduledWorkouts {
+            guard let day = cal.date(from: item.date), day < date else { continue }
+            await WorkoutScheduler.shared.remove(item.plan, at: item.date)
+        }
+        sentClear(before: date)
     }
 }

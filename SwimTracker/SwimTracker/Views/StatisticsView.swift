@@ -131,7 +131,7 @@ struct StatisticsView: View {
                 ChartCard {
                     SwimCalendarGrid(weeks: SwimGrid.weeks(monthSwims, keptRule: { week in
                         week.filter { $0.minutes >= Double(profile.minimumSwimMinutes) }.count >= profile.minimumWeekSwims
-                    }), sessions: allSessions)
+                    }, tripDay: { profile.trip(on: $0)?.mode.interruptsTraining == true }), sessions: allSessions)
                 }
             } more: {
                 ChartCard { MonthlyBarsChart(months: months) }

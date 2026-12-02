@@ -79,6 +79,23 @@ enum CoachPromptBuilder {
         }
         s += "\n"
 
+        // Start and travel
+        if !p.hasStarted(today) {
+            s += "TRAINING START: \(longDate(p.trainingStartDate)). Before that day nothing is planned or counted; don't treat the athlete as behind.\n\n"
+        }
+        s += "TRAVEL (work trips; no swimming unless a trip says otherwise)\n"
+        s += "- Expected: about \(p.expectedTravelWeeksPerQuarter) week(s) away per quarter; the projection already budgets for it.\n"
+        let upcoming = p.trips.filter { $0.end >= today }.sorted { $0.start < $1.start }
+        if upcoming.isEmpty {
+            s += "- No trip dates known yet. If the athlete mentions one, tell them to add it (Life happens → I'm travelling).\n"
+        }
+        for t in upcoming {
+            s += "- Trip \(iso(t.start)) to \(iso(t.end)) (\(t.days) days): \(t.mode.label)\(t.note.isEmpty ? "" : ", \(t.note)")\(t.contains(today) ? " <- NOW" : "")\n"
+        }
+        s += "- Rules: no workouts on no-swim trip days and nothing counts as missed; suggest 15 min of band and core work and count strength sessions. Hotel pool: short easy 20-minute swims only. The lighter fourth week moves onto the trip; the week before can be slightly fuller. After a trip, one re-entry week (repeat the last full week; after 2+ weeks away step back 10-20%) before progressing.\n"
+        if m.travelWeeksJustEnded > 0 { s += "- The athlete is just back from \(m.travelWeeksJustEnded) week(s) away: this is a re-entry week.\n" }
+        s += "\n"
+
         // Status
         s += "CURRENT STATUS (computed by the app)\n"
         if let longest = m.currentLongestContinuous {

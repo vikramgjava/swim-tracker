@@ -271,7 +271,7 @@ struct SwimCalendarGrid: View {
             if let day = selectedDay {
                 selectedRow(day)
             } else {
-                Text("Tap a day to see that swim. A green dot under a week means it was kept.")
+                Text("Tap a day to see that swim. A green dot under a week means it was kept; a plane marks a travel week.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -288,7 +288,10 @@ struct SwimCalendarGrid: View {
             ForEach(week.cells) { c in
                 let isSelected = selectedDay.map { Calendar.current.isDate($0, inSameDayAs: c.date) } ?? false
                 Group {
-                    if c.isFuture {
+                    if c.isTrip && c.yards == 0 {
+                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                            .fill(Color.purple.opacity(c.isFuture ? 0.15 : 0.35))
+                    } else if c.isFuture {
                         RoundedRectangle(cornerRadius: 3, style: .continuous)
                             .strokeBorder(Color(.systemGray4), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
                     } else {
@@ -309,10 +312,14 @@ struct SwimCalendarGrid: View {
                     Haptics.selection()
                 }
             }
-            Circle()
-                .fill(week.kept ? Color.good : Color.clear)
-                .frame(width: 5, height: 5)
-                .frame(height: 8)
+            Group {
+                if week.isTravel && !week.kept {
+                    Image(systemName: "airplane").font(.system(size: 7)).foregroundStyle(.purple)
+                } else {
+                    Circle().fill(week.kept ? Color.good : Color.clear).frame(width: 5, height: 5)
+                }
+            }
+            .frame(height: 8)
         }
     }
 
@@ -325,6 +332,8 @@ struct SwimCalendarGrid: View {
                     .frame(width: 11, height: 11)
             }
             Text("More").font(.caption2).foregroundStyle(.secondary)
+            RoundedRectangle(cornerRadius: 3).fill(Color.purple.opacity(0.35)).frame(width: 11, height: 11).padding(.leading, 6)
+            Text("Trip").font(.caption2).foregroundStyle(.secondary)
             Spacer()
             Text("Bands: <1k · 1k · 1.5k · 2k+ yd")
                 .font(.caption2)

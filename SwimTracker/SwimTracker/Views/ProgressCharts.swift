@@ -209,15 +209,21 @@ struct ConsistencyCalendar: View {
                                     .fill(swam ? Color.accentColor : Color(.tertiarySystemFill))
                                     .frame(height: 14)
                             }
-                            Circle()
-                                .fill(week.kept ? Color.green : Color.clear)
-                                .overlay(Circle().stroke(week.kept ? Color.green : Color.secondary.opacity(0.4), lineWidth: 1))
-                                .frame(width: 8, height: 8)
-                                .frame(height: 10)
+                            Group {
+                                if week.isTravel && !week.kept {
+                                    Image(systemName: "airplane").font(.system(size: 8)).foregroundStyle(.purple)
+                                } else {
+                                    Circle()
+                                        .fill(week.kept ? Color.green : Color.clear)
+                                        .overlay(Circle().stroke(week.kept ? Color.green : Color.secondary.opacity(0.4), lineWidth: 1))
+                                        .frame(width: 8, height: 8)
+                                }
+                            }
+                            .frame(height: 10)
                         }
                         .frame(maxWidth: .infinity)
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("Week of \(week.weekStart.formatted(.dateTime.month().day())): \(week.swims) swims, \(week.kept ? "kept" : "not kept")")
+                        .accessibilityLabel("Week of \(week.weekStart.formatted(.dateTime.month().day())): \(week.swims) swims, \(week.isTravel ? "travel week" : (week.kept ? "kept" : "not kept"))")
                     }
                 }
                 .dynamicTypeSize(...DynamicTypeSize.large)

@@ -196,6 +196,24 @@ struct CoachVerdict {
             let d = Int(level - earlier)
             return d == 0 ? " Same as 4 weeks ago." : " \(d > 0 ? "Up" : "Down") \(abs(d)) yd in 4 weeks."
         }()
+        if !profile.hasStarted() {
+            let start = profile.trainingStartDate
+            let days = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: .now), to: Calendar.current.startOfDay(for: start)).day ?? 0
+            return CoachVerdict(headline: "Training starts \(days <= 6 ? start.formatted(.dateTime.weekday(.wide)) : start.formatted(.dateTime.month(.abbreviated).day())).",
+                                detail: "Rest up. Week one: \(profile.swimDaysPerWeek) easy swims, the longest about \(Int(profile.currentLongestOverride ?? 350)) yd.",
+                                tint: .accentColor)
+        }
+        if let trip = profile.trip(on: .now), trip.mode.interruptsTraining {
+            return CoachVerdict(headline: "Travelling until \(trip.end.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())).",
+                                detail: trip.mode == .noSwim ? "No swims planned. 15 minutes of bands and core most days keeps shoulders ready; strength sessions count."
+                                                             : "Short easy hotel-pool swims if the day allows. Nothing is marked missed.",
+                                tint: .secondary)
+        }
+        if m.travelWeeksJustEnded > 0, case .onTrack = m.advice {} else if m.travelWeeksJustEnded > 0 {
+            return CoachVerdict(headline: "Welcome back.",
+                                detail: "Re-entry week: \(m.advice == .repeatLastWeek ? "repeat your last full week" : "about 15% easier than before the trip"), then progress again. The plan budgets for this.",
+                                tint: .accentColor)
+        }
         switch p.status {
         case .noData:
             return CoachVerdict(headline: "Fresh start.",

@@ -105,7 +105,8 @@ struct EnduranceProjection: Equatable {
             projected = today
             weeksVs = max(cal.dateComponents([.day], from: today, to: profile.goalDate).day ?? 0, 0) / 7
         } else if let gain {
-            let weeksNeeded = (goal - level) / gain
+            // Budget for expected travel: only (1 - travel share) of future weeks are swimming weeks.
+            let weeksNeeded = (goal - level) / gain / (1 - profile.travelFraction)
             if weeksNeeded.isFinite, weeksNeeded < 520 {
                 projected = cal.date(byAdding: .day, value: Int((weeksNeeded * 7).rounded()), to: cal.startOfDay(for: today))
                 if let projected {
@@ -233,8 +234,11 @@ struct ProgressSnapshot {
     var projection: EnduranceProjection
     var weeklyBests: [(week: Date, yards: Double)]
 
-    static func weeklyBests(_ sessions: [SessionPoint], since start: Date) -> [(week: Date, yards: Double)] {
-        Dictionary(grouping: sessions.filter { $0.date >= start }) { SeasonCalendar.weekStart(for: $0.date) }
+    /// Best continuous swim per week. Swims on trip days (hotel-pool maintenance) don't count: they aren't the level.
+    static func weeklyBests(_ sessions: [SessionPoint], since start: Date, profile: AthleteProfile? = nil) -> [(week: Date, yards: Double)] {
+        Dictionary(grouping: sessions.filter { s in
+            s.date >= start && !(profile?.trip(on: s.date)?.mode.interruptsTraining ?? false)
+        }) { SeasonCalendar.weekStart(for: $0.date) }
             .map { (week: $0.key, yards: $0.value.map(\.longestContinuous).max() ?? 0) }
             .sorted { $0.week < $1.week }
     }
@@ -243,7 +247,7 @@ struct ProgressSnapshot {
                      today: Date = .now) -> ProgressSnapshot {
         let metrics = TrainingMetrics.compute(sessions: sessions, workouts: workouts, profile: profile, today: today)
         let plan = PlanCurve(profile: profile, phases: phases)
-        let bests = weeklyBests(sessions, since: profile.seasonStart)
+        let bests = weeklyBests(sessions, since: profile.seasonStart, profile: profile)
         let projection = EnduranceProjection.compute(weeklyBests: bests, plan: plan, profile: profile, today: today)
         return ProgressSnapshot(metrics: metrics, plan: plan, projection: projection, weeklyBests: bests)
     }

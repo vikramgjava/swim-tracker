@@ -75,7 +75,8 @@ enum WeekPlanner {
     static func plan(profile: AthleteProfile, phase: PhaseKind, metrics: TrainingMetrics, currentLevel: Double?,
                      today: Date = .now, skipDays: Set<Date> = [], previousBest: Double? = nil) -> [PlannedSwim] {
         let cal = Calendar.current
-        let start = cal.startOfDay(for: today)
+        // Nothing before the training start day; before it, the first week is planned from the start day.
+        let start = max(cal.startOfDay(for: today), cal.startOfDay(for: profile.trainingStartDate))
         let days = swimDays(profile: profile)
         let longDay = longSwimDay(days: days, profile: profile)
         let pool = profile.poolLength
@@ -90,7 +91,7 @@ enum WeekPlanner {
         let returning = !metrics.currentLongestIsFromLog || (metrics.daysSinceLastSwim ?? 999) >= 28
         let shortSessions = returning || phase == .rebuild
 
-        func longTarget(lighter: Bool) -> Int {
+        func longTarget(lighter: Bool, beforeTrip: Bool = false) -> Int {
             var t: Double
             if returning {
                 // Week one starts at the stated or measured level (a baseline), not below it.
@@ -102,6 +103,8 @@ enum WeekPlanner {
                 case .onTrack:
                     let fastRebuild = (previousBest ?? 0) >= level * 2
                     t = lighter ? level * 0.8 : level * (fastRebuild ? 1.15 : 1.1)
+                    // A slightly fuller week before a trip (the trip itself is the easy week).
+                    if beforeTrip && !lighter { t *= 1.05 }
                 }
             }
             if phase == .taper { t = min(t, profile.goalDistance * 0.5) }
@@ -114,9 +117,27 @@ enum WeekPlanner {
             guard let date = cal.date(byAdding: .day, value: offset, to: start) else { continue }
             let weekday = cal.component(.weekday, from: date)
             guard days.contains(weekday), !skipDays.contains(cal.startOfDay(for: date)) else { continue }
+            // Trips: nothing on no-swim days; short maintenance swims where only a hotel pool is available.
+            let trip = profile.trip(on: date)
+            if trip?.mode == .noSwim { continue }
             // Week-dependent choices use the week this swim falls in (the 7 days can cross a week boundary).
             let week = SeasonCalendar.weekNumber(of: date, seasonStart: profile.seasonStart)
-            let lighter = week > 0 && (week + 1) % 4 == 0
+            let weekStart = SeasonCalendar.startOfWeek(number: week, seasonStart: profile.seasonStart)
+            // The usual lighter fourth week moves to the trip when a trip falls in the same 4-week block.
+            let blockStart = SeasonCalendar.startOfWeek(number: week - ((week + 1) % 4 == 0 ? 3 : (week % 4)), seasonStart: profile.seasonStart)
+            let blockHasTrip = (0..<4).contains { i in
+                TrainingMetrics.isTravelWeek(cal.date(byAdding: .day, value: 7 * i, to: blockStart) ?? blockStart, profile: profile)
+            }
+            let lighter = week > 0 && (week + 1) % 4 == 0 && !blockHasTrip
+            let beforeTrip = TrainingMetrics.isTravelWeek(cal.date(byAdding: .day, value: 7, to: weekStart) ?? weekStart, profile: profile)
+            if trip?.mode == .hotelPool {
+                var swim = make(kind: .technique, date: date, long: 0, level: min(level, 600), pool: pool, skill: skills[0], week: week,
+                                returning: true, lighter: true, short: true, phase: phase, allowTest: false)
+                swim.title = "Hotel pool: easy 20 min"
+                swim.notes = "Travelling. Keep the feel for the water: easy, relaxed, stop whenever you like. Skip it if the day is too full."
+                out.append(swim)
+                continue
+            }
             let skill = skills[((week % skills.count) + skills.count) % skills.count]
             let kind: PlannedSwim.Kind
             if weekday == longDay {
@@ -128,8 +149,9 @@ enum WeekPlanner {
             }
             // Only one timed test per week.
             // No test swims right after missed weeks: get back into rhythm first.
-            let allowTest = (kind != .steady || !testedWeeks.contains(week)) && metrics.advice == .onTrack
-            let swim = make(kind: kind, date: date, long: longTarget(lighter: lighter), level: level, pool: pool, skill: skill, week: week,
+            // A block with a trip skips its test (the trip was the easy week); tests resume next block.
+            let allowTest = (kind != .steady || !testedWeeks.contains(week)) && metrics.advice == .onTrack && !blockHasTrip
+            let swim = make(kind: kind, date: date, long: longTarget(lighter: lighter, beforeTrip: beforeTrip), level: level, pool: pool, skill: skill, week: week,
                             returning: returning, lighter: lighter, short: shortSessions, phase: phase, allowTest: allowTest)
             if swim.title.hasPrefix(testPrefix + "timed") { testedWeeks.insert(week) }
             out.append(swim)
@@ -268,6 +290,10 @@ enum WeekPlanner {
             while d < until { busy.insert(d); d = cal.date(byAdding: .day, value: 1, to: d) ?? until }
         }
         for w in existing where w.source == builtin && !w.isCompleted { context.delete(w) }
+        // Built-in swims planned before the training start (an earlier start date) go too.
+        let trainingStart = cal.startOfDay(for: profile.trainingStartDate)
+        let early = (try? context.fetch(FetchDescriptor<Workout>(predicate: #Predicate { $0.scheduledDate < trainingStart && !$0.isCompleted }))) ?? []
+        for w in early where w.source == builtin { context.delete(w) }
 
         let phase = SeasonPlanner.currentPhase(in: phases, on: today)?.kind ?? .rebuild
         let planned = withPaceTargets(plan(profile: profile, phase: phase, metrics: metrics, currentLevel: currentLevel, today: today,
@@ -307,4 +333,31 @@ enum WeekPlanner {
 
 enum WorkoutSource: String {
     case builtin, coach
+}
+
+
+/// One-time move of the training start to Monday, Dec 7, 2026 (the athlete starts swimming then, not the week they
+/// finished setup). Only when nothing has been swum since the old start; built-in swims before it are removed.
+@MainActor
+enum StartDateMigration {
+    static let key = "trainingStart.2026-12-07.v1"
+
+    static func runIfNeeded(_ context: ModelContext, now: Date = .now, defaults: UserDefaults = .standard) {
+        guard !defaults.bool(forKey: key) else { return }
+        defaults.set(true, forKey: key)
+        let cal = Calendar.current
+        guard let dec7 = cal.date(from: DateComponents(year: 2026, month: 12, day: 7)), now < dec7.addingTimeInterval(7 * 86_400) else { return }
+        let store = ProfileStore.shared
+        let oldStart = cal.startOfDay(for: store.profile.trainingStartDate)
+        guard oldStart < dec7 else { return }
+        let swamSince = ((try? context.fetchCount(FetchDescriptor<SwimSession>(predicate: #Predicate { $0.date >= oldStart }))) ?? 0) > 0
+        guard !swamSince else { return }
+        store.profile.trainingStartDate = dec7
+        SeasonPlanStore.regenerate(context, profile: store.profile)
+        let builtin = WorkoutSource.builtin.rawValue
+        let early = (try? context.fetch(FetchDescriptor<Workout>(predicate: #Predicate { $0.scheduledDate < dec7 && !$0.isCompleted }))) ?? []
+        for w in early where w.source == builtin { context.delete(w) }
+        try? context.save()
+        Task { await WatchScheduler.shared.removeScheduled(before: dec7) }
+    }
 }

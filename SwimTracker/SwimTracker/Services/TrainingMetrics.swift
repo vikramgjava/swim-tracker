@@ -28,6 +28,8 @@ struct WeekRecord: Equatable {
     var kept: Bool
     var plannedYards: Int = 0
     var minutes: Double = 0
+    /// A declared trip (no swimming or hotel pool) covers most of this week: no streak penalty, not a missed week.
+    var isTravel: Bool = false
 }
 
 /// What to do after missed weeks.
@@ -42,7 +44,7 @@ enum ReturnAdvice: Equatable {
         switch self {
         case .onTrack: return "On track - continue the plan."
         case .repeatLastWeek: return "Last week was missed - repeat the last completed week before progressing."
-        case .stepBack(let p): return "Two or more weeks missed - step back about \(p)% from the last completed week. Do not chase the old schedule."
+        case .stepBack(let p): return "Two or more weeks missed or away - step back about \(p)% from the last completed week. Do not chase the old schedule."
         }
     }
 }
@@ -59,6 +61,8 @@ struct TrainingMetrics {
     var keptWeeksTotal: Int
     var completeWeeks: Int
     var consecutiveMissedWeeks: Int
+    /// Trip weeks right before now (since the last kept week): the re-entry rule uses these.
+    var travelWeeksJustEnded: Int = 0
     var advice: ReturnAdvice
     var suggestedLongSwim: Double?
     /// Every week of the season so far, including the current one.
@@ -68,6 +72,14 @@ struct TrainingMetrics {
 
     static func weekIsKept(swims: [SessionPoint], profile: AthleteProfile) -> Bool {
         swims.filter { $0.durationMinutes >= Double(profile.minimumSwimMinutes) }.count >= profile.minimumWeekSwims
+    }
+
+    /// A week counts as travel when declared trips that interrupt swimming cover 4 or more of its days.
+    static func isTravelWeek(_ weekStart: Date, profile: AthleteProfile) -> Bool {
+        guard !profile.trips.isEmpty else { return false }
+        let cal = Calendar.current
+        let days = (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: weekStart) }
+        return days.filter { profile.trip(on: $0)?.mode.interruptsTraining == true }.count >= 4
     }
 
     static func advice(forConsecutiveMissedWeeks missed: Int) -> ReturnAdvice {
@@ -101,15 +113,17 @@ struct TrainingMetrics {
                 completedWorkouts: planned.filter(\.isCompleted).count,
                 kept: weekIsKept(swims: swims, profile: profile),
                 plannedYards: planned.reduce(0) { $0 + $1.distance },
-                minutes: swims.reduce(0) { $0 + $1.durationMinutes }
+                minutes: swims.reduce(0) { $0 + $1.durationMinutes },
+                isTravel: isTravelWeek(start, profile: profile)
             )
         }
 
         let completeWeekNumbers = currentWeekNumber > 0 ? Array(0..<currentWeekNumber) : []
         let completeRecords = completeWeekNumbers.map(record(week:))
 
+        // Declared travel weeks neither break nor extend the streak.
         var streak = 0
-        for r in completeRecords.reversed() {
+        for r in completeRecords.reversed() where !(r.isTravel && !r.kept) {
             if r.kept { streak += 1 } else { break }
         }
         // The current week counts towards the streak once it is already kept.
@@ -117,14 +131,18 @@ struct TrainingMetrics {
         if let current, current.kept { streak += 1 }
 
         var missed = 0
+        var travelled = 0
         for r in completeRecords.reversed() {
             if r.kept { break }
-            missed += 1
+            if r.isTravel { travelled += 1 } else { missed += 1 }
         }
         // Weeks before the first kept week of the season are the restart, not missed weeks.
-        if !completeRecords.contains(where: \.kept) { missed = 0 }
+        if !completeRecords.contains(where: \.kept) { missed = 0; travelled = 0 }
 
-        let advice = advice(forConsecutiveMissedWeeks: missed)
+        // Back from a trip: repeat the last week after one week away, step back 15% after two or more.
+        let advice: ReturnAdvice = missed == 0 && travelled > 0
+            ? (travelled == 1 ? .repeatLastWeek : .stepBack(percent: 15))
+            : advice(forConsecutiveMissedWeeks: missed + travelled)
         let lastKept = completeRecords.last(where: \.kept)
         var suggested: Double?
         if let lastKept, lastKept.longestContinuous > 0 {
@@ -151,6 +169,7 @@ struct TrainingMetrics {
             keptWeeksTotal: completeRecords.filter(\.kept).count + ((current?.kept ?? false) ? 1 : 0),
             completeWeeks: completeRecords.count,
             consecutiveMissedWeeks: missed,
+            travelWeeksJustEnded: travelled,
             advice: advice,
             suggestedLongSwim: suggested,
             seasonWeeks: completeRecords + (current.map { [$0] } ?? []),

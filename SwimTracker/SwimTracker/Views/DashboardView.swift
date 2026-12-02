@@ -40,23 +40,31 @@ struct DashboardView: View {
                     let weekStart = SeasonCalendar.weekStart(for: .now)
                     let weekEnd = Calendar.current.date(byAdding: .day, value: 7, to: weekStart) ?? weekStart
 
-                    // 1. What do I do next?
-                    NextSwimCard(workout: nextSwim) {
-                        try? PlanActions.generateWeek(in: modelContext, sessions: Array(sessions), workouts: allWorkouts, phases: phases)
-                    }
-
-                    // 2. This week: days, kept week, streak
-                    ConsistencyCard(
-                        metrics: snapshot.metrics,
-                        profile: profile,
-                        phaseName: SeasonPlanner.currentPhase(in: phaseSpecs).map { "\($0.name) phase" },
-                        weekWorkouts: allWorkouts.filter { $0.scheduledDate >= weekStart && $0.scheduledDate < weekEnd },
-                        weekSessions: sessions.filter { $0.date >= weekStart && $0.date < weekEnd },
-                        onAskCoach: { prompt in
-                            AppRouter.shared.pendingCoachPrompt = prompt
-                            AppRouter.shared.selectedTab = .coach
+                    let upcomingTrip = profile.trips.first { $0.end >= today && $0.start <= (Calendar.current.date(byAdding: .day, value: 14, to: today) ?? today) && $0.mode != .normal }
+                    if !profile.hasStarted() {
+                        // Before the training start: a calm preview, no streaks or "missed".
+                        PreStartCard(profile: profile, firstWeek: allWorkouts.filter { !$0.isCompleted && $0.scheduledDate >= Calendar.current.startOfDay(for: profile.trainingStartDate) }.prefix(4).map { $0 })
+                        if let upcomingTrip { TripCard(trip: upcomingTrip) }
+                    } else {
+                        // 1. What do I do next?
+                        NextSwimCard(workout: nextSwim) {
+                            try? PlanActions.generateWeek(in: modelContext, sessions: Array(sessions), workouts: allWorkouts, phases: phases)
                         }
-                    )
+
+                        // 2. This week: days, kept week, streak
+                        ConsistencyCard(
+                            metrics: snapshot.metrics,
+                            profile: profile,
+                            phaseName: SeasonPlanner.currentPhase(in: phaseSpecs).map { "\($0.name) phase" },
+                            weekWorkouts: allWorkouts.filter { $0.scheduledDate >= weekStart && $0.scheduledDate < weekEnd },
+                            weekSessions: sessions.filter { $0.date >= weekStart && $0.date < weekEnd },
+                            onAskCoach: { prompt in
+                                AppRouter.shared.pendingCoachPrompt = prompt
+                                AppRouter.shared.selectedTab = .coach
+                            }
+                        )
+                        if let upcomingTrip { TripCard(trip: upcomingTrip) }
+                    }
 
                     // 3. Am I improving?
                     OnTrackCard(projection: snapshot.projection, profile: profile,

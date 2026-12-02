@@ -88,6 +88,7 @@ enum SwimGrid {
         var date: Date
         var yards: Double
         var isFuture: Bool
+        var isTrip: Bool = false
         var level: Int { SwimGrid.level(yards) }
     }
     struct Week: Identifiable, Equatable {
@@ -95,6 +96,7 @@ enum SwimGrid {
         var start: Date
         var cells: [Cell]
         var kept: Bool
+        var isTravel: Bool = false
         /// Short month name when this column starts a new month, for the label row.
         var monthLabel: String?
     }
@@ -112,7 +114,8 @@ enum SwimGrid {
     static let bandLabels = ["Rest", "Under 1,000", "1,000–1,499", "1,500–1,999", "2,000+"]
 
     static func weeks(_ swims: [MonthlyProgress.Swim], weeks count: Int = 53,
-                      keptRule: ([MonthlyProgress.Swim]) -> Bool, now: Date = .now) -> [Week] {
+                      keptRule: ([MonthlyProgress.Swim]) -> Bool, tripDay: (Date) -> Bool = { _ in false },
+                      now: Date = .now) -> [Week] {
         let cal = Calendar.current
         let thisWeek = SeasonCalendar.weekStart(for: now)
         let today = cal.startOfDay(for: now)
@@ -124,7 +127,7 @@ enum SwimGrid {
             guard let start = cal.date(byAdding: .day, value: -7 * i, to: thisWeek) else { continue }
             let cells: [Cell] = (0..<7).compactMap { d in
                 guard let day = cal.date(byAdding: .day, value: d, to: start) else { return nil }
-                return Cell(date: day, yards: byDay[cal.startOfDay(for: day)] ?? 0, isFuture: day > today)
+                return Cell(date: day, yards: byDay[cal.startOfDay(for: day)] ?? 0, isFuture: day > today, isTrip: tripDay(day))
             }
             let end = cal.date(byAdding: .day, value: 7, to: start) ?? start
             let weekSwims = swims.filter { $0.date >= start && $0.date < end }
@@ -134,7 +137,7 @@ enum SwimGrid {
                 label = (cells.last?.date ?? start).formatted(.dateTime.month(.abbreviated))
                 lastMonth = month
             }
-            out.append(Week(start: start, cells: cells, kept: keptRule(weekSwims), monthLabel: label))
+            out.append(Week(start: start, cells: cells, kept: keptRule(weekSwims), isTravel: cells.filter(\.isTrip).count >= 4, monthLabel: label))
         }
         // The first column's label is usually a partial month; drop it if the next label is within 2 columns.
         if out.count > 2, out[0].monthLabel != nil, out[1].monthLabel != nil || out[2].monthLabel != nil { out[0].monthLabel = nil }

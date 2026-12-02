@@ -50,6 +50,7 @@ struct SettingsView: View {
                 } footer: {
                     Text("Shown on open water days and in the open water phases. Only the station id is sent to NOAA.")
                 }
+                TripsSection()
                 planSection
                 RecordExclusionsSection()
                 ClaudeBridgeSection()
@@ -118,7 +119,7 @@ struct SettingsView: View {
                 LabeledContent("Continuous", value: "\(Int(store.profile.goalDistance).formatted()) yd")
             }
             DatePicker("Reach it by", selection: $store.profile.goalDate, displayedComponents: .date)
-            DatePicker("Season started", selection: $store.profile.trainingStartDate, displayedComponents: .date)
+            DatePicker("Training starts", selection: $store.profile.trainingStartDate, displayedComponents: .date)
         }
     }
 
