@@ -614,7 +614,9 @@ struct ChatView: View {
     }
 
     private func buildCoachContext() -> CoachContext {
-        CoachContext(
+        let snapshot = ProgressSnapshot.make(sessions: SessionPoint.points(sessions, workouts: allWorkouts), workouts: allWorkouts.map(WorkoutPoint.init),
+                                             profile: profile, phases: phases.map(\.snapshot))
+        return CoachContext(
             profile: profile,
             phases: phases.map(\.snapshot),
             notes: coachNotes.map { CoachNoteSnapshot(text: $0.text, category: $0.category, createdAt: $0.createdAt) },
@@ -622,9 +624,9 @@ struct ChatView: View {
             strengthSessions: StrengthStore.shared.sessions,
             timeTrials: sessions.filter { $0.isTimeTrial == true }.sorted { $0.date < $1.date }
                 .map { (date: $0.date, distance: $0.distance, minutes: $0.duration) },
-            projection: ProgressSnapshot.make(sessions: sessions.map(SessionPoint.init), workouts: allWorkouts.map(WorkoutPoint.init),
-                                              profile: profile, phases: phases.map(\.snapshot)).projection,
-            readiness: RaceReadiness.items(swims: sessions.map(MilestoneSwim.init), profile: profile, phases: phases.map(\.snapshot))
+            projection: snapshot.projection,
+            readiness: RaceReadiness.items(swims: sessions.map(MilestoneSwim.init), profile: profile, phases: phases.map(\.snapshot)),
+            raceDay: RaceDayCheck.make(swims: sessions.map(MilestoneSwim.init), snapshot: snapshot, profile: profile, phases: phases.map(\.snapshot))
         )
     }
 

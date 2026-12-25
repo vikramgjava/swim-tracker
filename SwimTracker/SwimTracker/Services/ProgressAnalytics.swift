@@ -44,6 +44,8 @@ struct EnduranceProjection: Equatable {
     var projectedGoalDate: Date?
     /// Positive = ahead of the goal date, negative = behind.
     var weeksVersusGoalDate: Int?
+    /// Share of future weeks budgeted for travel (`AthleteProfile.travelFraction`).
+    var travelFraction: Double = 0
 
     var differenceFromPlan: Double? { currentLevel.map { $0 - expectedNow } }
 
@@ -121,27 +123,31 @@ struct EnduranceProjection: Equatable {
             if status == .ahead { status = .onTrack } else if status == .onTrack { status = .behind }
         }
         return EnduranceProjection(currentLevel: level, weeklyGain: gain, expectedNow: expected, status: status,
-                                   projectedGoalDate: projected, weeksVersusGoalDate: weeksVs)
+                                   projectedGoalDate: projected, weeksVersusGoalDate: weeksVs,
+                                   travelFraction: profile.travelFraction)
     }
 
-    /// Adaptive line from today forward: current level growing at the current gain, capped at the goal.
+    /// Yards the current trend reaches on a day: the level growing at the current gain, in the weeks not budgeted
+    /// for travel, up to `cap`. The one place this is worked out, so the verdict and every chart agree. Nil without swims.
+    func yards(on day: Date, from today: Date, cap: Double) -> Double? {
+        guard let level = currentLevel else { return nil }
+        let swimmingWeeks = Double(max(SeasonCalendar.days(from: today, to: day), 0)) / 7 * (1 - travelFraction)
+        return min(level + (weeklyGain ?? 0) * swimmingWeeks, max(cap, level))
+    }
+
+    /// The trend as a line from today to `end`, one point a week. Empty without swims or once `end` has passed.
     func adaptiveLine(from today: Date, to end: Date, goal: Double) -> [(date: Date, yards: Double)] {
-        guard let level = currentLevel else { return [] }
-        let cal = SeasonCalendar.calendar
-        var out: [(Date, Double)] = [(today, level)]
-        let gain = weeklyGain ?? 0
+        guard currentLevel != nil, today < end else { return [] }
+        var days: [Date] = []
         var d = today
-        var y = level
-        while d < end && y < goal {
-            d = cal.date(byAdding: .day, value: 7, to: d) ?? end
-            y = min(goal, y + gain)
-            out.append((min(d, end), y))
-            if gain <= 0 { break }
+        while d < end {
+            days.append(d)
+            d = SeasonCalendar.calendar.date(byAdding: .day, value: 7, to: d) ?? end
         }
-        return out.map { (date: $0.0, yards: $0.1) }
+        return (days + [end]).compactMap { day in yards(on: day, from: today, cap: goal).map { (date: day, yards: $0) } }
     }
 
-    /// One plain sentence for the dashboard and the coach.
+    /// The trend in one sentence, for the coach's inputs. It is not a verdict: screens show `RaceDayCheck.sentence`.
     func summary(goal: Double) -> String {
         let goalText = "\(Int(goal).formatted()) yd"
         switch status {

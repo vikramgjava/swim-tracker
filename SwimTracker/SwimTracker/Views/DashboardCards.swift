@@ -41,62 +41,45 @@ struct WeeklySeries {
 
 // MARK: - On track card
 
+extension RaceDayCheck.Verdict {
+    var tint: Color {
+        switch self {
+        case .tooEarly, .eventPassed: return .secondary
+        case .onTrack: return .accentColor
+        case .atRisk: return .behind
+        }
+    }
+}
+
+/// "Will I be ready on the day?" One verdict, then the four things it rests on.
 struct OnTrackCard: View {
-    let projection: EnduranceProjection
-    let profile: AthleteProfile
-    var bestEver: Double? = nil
+    let check: RaceDayCheck
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Label("On Track?", systemImage: "scope")
                     .font(.headline)
                 Spacer()
-                Text(statusText)
+                Text(check.verdict.label)
                     .font(.subheadline.weight(.bold))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
-                    .background(statusColor.opacity(0.15), in: Capsule())
-                    .foregroundStyle(statusColor)
+                    .background(verdictColor.opacity(0.15), in: Capsule())
+                    .foregroundStyle(verdictColor)
             }
-            if let level = projection.currentLevel {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("\(Int(level).formatted()) yd")
-                        .font(.largeTitle.weight(.bold).monospacedDigit())
-                        .fontDesign(.rounded)
-                    Text("current level")
-                        .foregroundStyle(.secondary)
-                }
-                if let bestEver, bestEver > level + 1 {
-                    Text("Weighted from your last 3 weeks with swims; season best \(Int(bestEver).formatted()) yd.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Text(comparisonText(level: level))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(check.headline)
+                    .font(.title3.weight(.bold))
+                Text(check.detail)
                     .font(.subheadline)
-                ProgressView(value: min(level / max(profile.goalDistance, 1), 1)) {
-                    EmptyView()
-                } currentValueLabel: {
-                    Text("\(Int(level / max(profile.goalDistance, 1) * 100))% of \(Int(profile.goalDistance).formatted()) yd goal")
-                        .font(.caption)
-                }
-                .tint(statusColor)
-            } else {
-                Text("Plan says about \(Int(projection.expectedNow).formatted()) yd continuous this week.")
-                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
             }
-            Text(projection.summary(goal: profile.goalDistance))
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            HStack(spacing: 10) {
-                let days = max(Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: .now),
-                                                               to: Calendar.current.startOfDay(for: profile.eventDate)).day ?? 0, 0)
-                miniStat("To the event", "\(days.formatted()) days", sub: profile.eventDate.formatted(.dateTime.month(.abbreviated).day().year()))
-                if projection.status != .noData,
-                   let need = Self.neededWeeklyGain(level: projection.currentLevel ?? profile.currentLongestOverride ?? 0, profile: profile) {
-                    let gain = projection.weeklyGain ?? 0
-                    miniStat("Gaining per week", "\(Int(gain.rounded()).formatted()) yd",
-                             sub: "need \(Int(need.rounded()).formatted()) yd/wk", tint: gain >= need ? Color.good : Color.behind)
+            .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 12) {
+                ForEach(check.rows) { row in
+                    Divider()
+                    rowView(row)
                 }
             }
         }
@@ -104,52 +87,59 @@ struct OnTrackCard: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// Continuous yards to add per week to reach the goal distance by the goal date.
-    static func neededWeeklyGain(level: Double, profile: AthleteProfile, now: Date = .now) -> Double? {
-        let weeks = profile.goalDate.timeIntervalSince(now) / (7 * 86_400)
-        guard weeks >= 1, profile.goalDistance > level else { return nil }
-        return (profile.goalDistance - level) / weeks
-    }
-
-    private func miniStat(_ title: String, _ value: String, sub: String, tint: Color = .primary) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            Text(value)
-                .font(.headline)
-                .fontDesign(.rounded)
-                .monospacedDigit()
-                .foregroundStyle(tint)
-            Text(sub).font(.caption2).foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .insetStyle()
-    }
-
-    private func comparisonText(level: Double) -> String {
-        let expected = Int(projection.expectedNow)
-        let diff = Int(level) - expected
-        if diff == 0 { return "Exactly where the plan expects this week (\(expected.formatted()) yd)." }
-        return diff > 0
-            ? "\(diff.formatted()) yd ahead of the plan's \(expected.formatted()) yd for this week."
-            : "\((-diff).formatted()) yd behind the plan's \(expected.formatted()) yd for this week."
-    }
-
-    private var statusText: String {
-        switch projection.status {
-        case .noData: return "No swims yet"
-        case .ahead: return "Ahead"
-        case .onTrack: return "On track"
-        case .behind: return "Behind"
-        case .goalReached: return "Goal reached"
+    private func rowView(_ row: RaceDayCheck.Row) -> some View {
+        HStack(alignment: .top, spacing: 11) {
+            Image(systemName: symbol(row.state))
+                .font(.title3)
+                .foregroundStyle(color(row.state))
+                .accessibilityLabel(spoken(row.state))
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(row.title)
+                    Spacer(minLength: 8)
+                    Text(row.value)
+                        .fontDesign(.rounded)
+                        .monospacedDigit()
+                        .foregroundStyle(row.state == .attention ? Color.behind : .primary)
+                }
+                .font(.subheadline.weight(.semibold))
+                Text(row.detail)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let progress = row.progress {
+                    ProgressView(value: min(max(progress, 0), 1))
+                        .tint(color(row.state))
+                        .padding(.top, 3)
+                        .accessibilityHidden(true)
+                }
+            }
         }
     }
 
-    private var statusColor: Color {
-        switch projection.status {
-        case .noData: return .secondary
-        case .ahead, .goalReached: return .good
-        case .onTrack: return .accentColor
-        case .behind: return .behind
+    private var verdictColor: Color { check.verdict.tint }
+
+    private func symbol(_ s: RaceDayCheck.RowState) -> String {
+        switch s {
+        case .good: return "checkmark.circle"
+        case .attention: return "exclamationmark.circle"
+        case .pending: return "circle.dashed"
+        }
+    }
+
+    private func color(_ s: RaceDayCheck.RowState) -> Color {
+        switch s {
+        case .good: return .accentColor
+        case .attention: return .behind
+        case .pending: return .secondary
+        }
+    }
+
+    private func spoken(_ s: RaceDayCheck.RowState) -> String {
+        switch s {
+        case .good: return "Good"
+        case .attention: return "Needs attention"
+        case .pending: return "Not yet"
         }
     }
 }

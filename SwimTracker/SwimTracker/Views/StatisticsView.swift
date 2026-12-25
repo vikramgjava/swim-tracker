@@ -96,15 +96,16 @@ struct StatisticsView: View {
             }
             .padding(.horizontal)
 
-            // 1. On track
-            StatQuestion(id: "ontrack", title: "Am I on track?", takeaway: snapshot.projection.summary(goal: profile.goalDistance)) {
-                ChartCard { LongestSwimChart(swims: allSwims, phases: phaseSpecs, profile: profile, projection: snapshot.projection) }
+            // 1. On track: the Dashboard card's own answer, always for this season
+            let raceDay = RaceDayCheck.make(swims: allSessions.map(MilestoneSwim.init), snapshot: snapshot, profile: profile, phases: phaseSpecs)
+            StatQuestion(id: "ontrack", title: "Am I on track?", takeaway: raceDay.sentence) {
+                ChartCard { LongestSwimChart(swims: allSwims, phases: phaseSpecs, profile: profile, projection: raceDay.drawableProjection) }
                 ChartCard { RacePaceCard(result: RacePaceReadiness.compute(recordSwims, tests: tests,
                                                                           minutesPerMile: profile.qualifyingMinutesPerMile,
                                                                           raceYards: profile.eventDistanceYards)) }
             } more: {
                 ChartCard { MileProjectionChart(swims: swims, profile: profile) }
-                EnduranceProgressionSection(sessions: allSessions, enduranceTargets: enduranceTargets, phases: phaseSpecs)
+                EnduranceProgressionSection(sessions: allSessions, raceDay: raceDay, enduranceTargets: enduranceTargets, phases: phaseSpecs)
             }
 
             // 2. Fitter

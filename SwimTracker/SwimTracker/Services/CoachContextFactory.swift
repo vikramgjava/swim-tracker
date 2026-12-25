@@ -13,6 +13,9 @@ enum CoachContextFactory {
         let notes = (try? ctx.fetch(FetchDescriptor<CoachNote>(sortBy: [SortDescriptor(\.createdAt)]))) ?? []
         let targets = (try? ctx.fetch(FetchDescriptor<EnduranceTarget>(sortBy: [SortDescriptor(\.weekNumber)]))) ?? []
 
+        let specs = phases.map(\.snapshot)
+        let snapshot = ProgressSnapshot.make(sessions: SessionPoint.points(sessions, workouts: workouts), workouts: workouts.map(WorkoutPoint.init),
+                                             profile: profile, phases: specs)
         let coach = CoachContext(
             profile: profile,
             phases: phases.map(\.snapshot),
@@ -21,11 +24,12 @@ enum CoachContextFactory {
             strengthSessions: StrengthStore.shared.sessions,
             timeTrials: sessions.filter { $0.isTimeTrial == true }.sorted { $0.date < $1.date }
                 .map { (date: $0.date, distance: $0.distance, minutes: $0.duration) },
-            projection: ProgressSnapshot.make(sessions: sessions.map(SessionPoint.init), workouts: workouts.map(WorkoutPoint.init),
-                                              profile: profile, phases: phases.map(\.snapshot)).projection,
-            readiness: RaceReadiness.items(swims: sessions.map(MilestoneSwim.init), profile: profile, phases: phases.map(\.snapshot))
+            projection: snapshot.projection,
+            readiness: RaceReadiness.items(swims: sessions.map(MilestoneSwim.init), profile: profile, phases: specs),
+            raceDay: RaceDayCheck.make(swims: sessions.map(MilestoneSwim.init), snapshot: snapshot, profile: profile, phases: specs)
         )
-        let upcoming = workouts.filter { !$0.isCompleted && $0.scheduledDate >= Calendar.current.startOfDay(for: now) }
+        // From the start of the week: a swim whose suggested day has passed can still be done on any day this week.
+        let upcoming = workouts.filter { !$0.isCompleted && $0.scheduledDate >= SeasonCalendar.weekStart(for: now) }
         return (swimContext(sessions: sessions, upcoming: upcoming, targets: targets, profile: profile, now: now), coach)
     }
 

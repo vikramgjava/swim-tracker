@@ -22,8 +22,10 @@ enum ClaudeBridge {
         let iso = CoachPromptBuilder.iso
         let stamp = ISO8601DateFormatter()
         stamp.timeZone = .current // local times with offset, so a 6 pm swim stays on its own day
-        let snapshot = ProgressSnapshot.make(sessions: sessions.map(SessionPoint.init), workouts: workouts.map(WorkoutPoint.init),
+        let snapshot = ProgressSnapshot.make(sessions: SessionPoint.points(sessions, workouts: workouts), workouts: workouts.map(WorkoutPoint.init),
                                              profile: profile, phases: phases.map(\.snapshot), today: now)
+        let raceDay = RaceDayCheck.make(swims: sessions.map(MilestoneSwim.init), snapshot: snapshot, profile: profile,
+                                        phases: phases.map(\.snapshot), today: now)
 
         var root: [String: Any] = [
             "format": exportFormat,
@@ -90,8 +92,9 @@ enum ClaudeBridge {
                 "currentLevelYards": snapshot.projection.currentLevel.map { Int($0) } as Any? ?? NSNull(),
                 "weeklyGainYards": snapshot.projection.weeklyGain.map { Int($0) } as Any? ?? NSNull(),
                 "planExpectsNowYards": Int(snapshot.projection.expectedNow),
-                "status": "\(snapshot.projection.status)",
-                "projection": snapshot.projection.summary(goal: profile.goalDistance),
+                "onTrackVerdict": "\(raceDay.verdict.label). \(raceDay.headline) \(raceDay.detail)",
+                "status": "\(raceDay.verdict)",
+                "projection": raceDay.verdict == .tooEarly ? raceDay.sentence : snapshot.projection.summary(goal: profile.goalDistance),
                 "keptWeeks": snapshot.metrics.keptWeeksTotal,
                 "keptStreak": snapshot.metrics.keptStreak,
                 "daysSinceLastSwim": snapshot.metrics.daysSinceLastSwim as Any? ?? NSNull()

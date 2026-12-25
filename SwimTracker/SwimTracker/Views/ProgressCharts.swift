@@ -86,8 +86,25 @@ struct LongestSwimChart: View {
     let swims: [ChartSwim]
     let phases: [PhaseSpec]
     let profile: AthleteProfile
-    /// Live projection from today, drawn as a purple dashed line.
+    /// Drawn from today as a purple dashed line: `RaceDayCheck.drawableProjection`, nil while it is too early to tell.
     var projection: EnduranceProjection? = nil
+
+    /// The projected line to the event. Its last value is the verdict's `projectedYards`.
+    func projectedLine(today: Date = .now) -> [(date: Date, yards: Double)] {
+        projection?.adaptiveLine(from: today, to: profile.eventDate, goal: profile.projectionCap) ?? []
+    }
+
+    func legend(projected: Bool) -> [ChartLegend.Item] {
+        var items: [ChartLegend.Item] = [
+            .init(label: "Your longest", color: .accentColor),
+            .init(label: "Plan", color: .gray, mark: .dashed)
+        ]
+        if projected { items.append(.init(label: "Projected", color: .purple, mark: .dashed)) }
+        return items + [
+            .init(label: "Milestone", color: .orange, mark: .symbol("flag.fill")),
+            .init(label: "\(Int(profile.goalDistance).formatted()) yd goal", color: .green.opacity(0.6), mark: .dashed)
+        ]
+    }
 
     private struct WeekBest: Identifiable { let id: Date; let yards: Double }
     private struct Milestone: Identifiable { let id: Int; let date: Date; let yards: Double; let name: String }
@@ -104,7 +121,8 @@ struct LongestSwimChart: View {
         }
         let startYards = profile.currentLongestOverride ?? bests.first?.yards ?? 0
         let planPoints = [(start, startYards)] + milestones.map { ($0.date, $0.yards) }
-        let top = max(profile.goalDistance, bests.map(\.yards).max() ?? 0) * 1.1
+        let line = projectedLine()
+        let top = max(profile.goalDistance, bests.map(\.yards).max() ?? 0, line.last?.yards ?? 0) * 1.1
 
         VStack(alignment: .leading, spacing: 8) {
             Chart {
@@ -147,12 +165,10 @@ struct LongestSwimChart: View {
                         .foregroundStyle(Color.accentColor)
                         .symbolSize(20)
                 }
-                if let projection {
-                    ForEach(Array(projection.adaptiveLine(from: .now, to: end, goal: profile.goalDistance).enumerated()), id: \.offset) { _, pt in
-                        LineMark(x: .value("Date", pt.date), y: .value("Yards", pt.yards), series: .value("Series", "Projection"))
-                            .foregroundStyle(.purple)
-                            .lineStyle(StrokeStyle(lineWidth: 2, dash: [3, 3]))
-                    }
+                ForEach(Array(line.enumerated()), id: \.offset) { _, pt in
+                    LineMark(x: .value("Date", pt.date), y: .value("Yards", pt.yards), series: .value("Series", "Projection"))
+                        .foregroundStyle(.purple)
+                        .lineStyle(StrokeStyle(lineWidth: 2, dash: [3, 3]))
                 }
                 RuleMark(x: .value("Today", Date.now))
                     .foregroundStyle(.secondary.opacity(0.5))
@@ -164,13 +180,7 @@ struct LongestSwimChart: View {
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .accessibilityLabel("Longest continuous swim each week compared with the plan's milestones")
             .accessibilityValue(bests.last.map { "Latest weekly best \(Int($0.yards)) yards; goal \(Int(profile.goalDistance)) yards" } ?? "No swims yet this season")
-            ChartLegend(items: [
-                .init(label: "Your longest", color: .accentColor),
-                .init(label: "Plan", color: .gray, mark: .dashed),
-                .init(label: "Projected", color: .purple, mark: .dashed),
-                .init(label: "Milestone", color: .orange, mark: .symbol("flag.fill")),
-                .init(label: "\(Int(profile.goalDistance).formatted()) yd goal", color: .green.opacity(0.6), mark: .dashed),
-            ])
+            ChartLegend(items: legend(projected: !line.isEmpty))
         }
     }
 }

@@ -231,8 +231,8 @@ struct CoachTimelineView: View {
     }
 
     private func todayHeader(_ snap: ProgressSnapshot) -> some View {
-        let v = CoachVerdict.make(snapshot: snap, sessions: Array(sessions), profile: profile)
-        let next = allWorkouts.first { !$0.isCompleted && $0.scheduledDate >= Calendar.current.startOfDay(for: .now) }
+        let v = CoachVerdict.make(snapshot: snap, sessions: Array(sessions), profile: profile, phases: phases.map(\.snapshot))
+        let next = WeekPlanner.next(in: allWorkouts)
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Circle().fill(v.tint).frame(width: 8, height: 8)

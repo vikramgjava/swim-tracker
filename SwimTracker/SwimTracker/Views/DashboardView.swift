@@ -67,8 +67,8 @@ struct DashboardView: View {
                     }
 
                     // 3. Am I improving?
-                    OnTrackCard(projection: snapshot.projection, profile: profile,
-                                bestEver: sessions.filter { $0.date >= profile.seasonStart }.map(\.longestContinuousDistance).max())
+                    OnTrackCard(check: RaceDayCheck.make(swims: sessions.map(MilestoneSwim.init), snapshot: snapshot,
+                                                         profile: profile, phases: phaseSpecs))
                         .onTapGesture { AppRouter.shared.openStatistics("ontrack") }
 
                     trendTiles

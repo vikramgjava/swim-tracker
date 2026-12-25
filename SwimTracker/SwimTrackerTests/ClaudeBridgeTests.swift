@@ -18,6 +18,7 @@ final class ClaudeBridgeTests: XCTestCase {
         let root = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         XCTAssertEqual(root["format"] as? String, "swimtracker-export")
         XCTAssertEqual((root["sessions"] as? [Any])?.count, 1)
+        XCTAssertNotNil((root["stats"] as? [String: Any])?["onTrackVerdict"] as? String)
 
         let tomorrow = CoachPromptBuilder.iso(Calendar.current.date(byAdding: .day, value: 1, to: .now)!)
         let plan: [String: Any] = ["format": "swimtracker-plan", "version": 1, "workouts": [

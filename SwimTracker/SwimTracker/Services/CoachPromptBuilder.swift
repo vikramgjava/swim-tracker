@@ -11,6 +11,8 @@ struct CoachContext {
     var timeTrials: [(date: Date, distance: Double, minutes: Double)] = []
     var projection: EnduranceProjection? = nil
     var readiness: [ReadinessItem] = []
+    /// The Dashboard card's verdict, so the chat gives the same answer.
+    var raceDay: RaceDayCheck? = nil
 }
 
 struct CoachNoteSnapshot {
@@ -100,6 +102,9 @@ enum CoachPromptBuilder {
 
         // Status
         s += "CURRENT STATUS (computed by the app)\n"
+        if let r = c.raceDay {
+            s += "- On-track verdict the athlete sees in the app: \(r.verdict.label). \(r.headline) \(r.detail) When asked if they are on track or will be ready, give this verdict and don't contradict it. The level, projection and missed-week lines below are inputs to it, not verdicts.\n"
+        }
         if let longest = m.currentLongestContinuous {
             let source = m.currentLongestIsFromLog ? "from logged swims this season" : "athlete's estimate, no swims logged this season yet"
             var line = "- Longest continuous swim: \(Int(longest)) yd (\(source))"
@@ -119,7 +124,11 @@ enum CoachPromptBuilder {
                 if let gain = proj.weeklyGain { s += "; gaining about \(Int(gain)) yd per week" }
                 s += ".\n"
             }
-            s += "- Projection: \(proj.summary(goal: p.goalDistance))\n"
+            if c.raceDay?.verdict == .tooEarly {
+                s += "- Projection: too early to give one. Don't estimate a goal date or race-day distance yet.\n"
+            } else {
+                s += "- Projection: \(proj.summary(goal: p.goalDistance))\n"
+            }
         }
         if m.openWaterSwims > 0 {
             s += "- Open water swims this season: \(m.openWaterSwims)"

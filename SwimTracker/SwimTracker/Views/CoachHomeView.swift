@@ -93,7 +93,7 @@ struct CoachHomeView: View {
     // MARK: Cards
 
     private func verdictCard(_ snap: ProgressSnapshot) -> some View {
-        let v = CoachVerdict.make(snapshot: snap, sessions: Array(sessions), profile: profile)
+        let v = CoachVerdict.make(snapshot: snap, sessions: Array(sessions), profile: profile, phases: phases.map(\.snapshot))
         return VStack(alignment: .leading, spacing: 4) {
             Text(v.headline)
                 .font(.title3.weight(.bold))
@@ -183,26 +183,27 @@ struct CoachVerdict {
     var detail: String
     var tint: Color
 
-    static func make(snapshot: ProgressSnapshot, sessions: [SwimSession], profile: AthleteProfile) -> CoachVerdict {
+    static func make(snapshot: ProgressSnapshot, sessions: [SwimSession], profile: AthleteProfile, phases: [PhaseSpec],
+                     today: Date = .now) -> CoachVerdict {
         let p = snapshot.projection
         let m = snapshot.metrics
         // Compare like with like: the same weighted level, as it stood 4 weeks ago.
-        let fourWeeksAgo = Calendar.current.date(byAdding: .day, value: -28, to: .now) ?? .now
+        let fourWeeksAgo = Calendar.current.date(byAdding: .day, value: -28, to: today) ?? today
         let earlierBests = snapshot.weeklyBests.filter { $0.week < SeasonCalendar.weekStart(for: fourWeeksAgo).addingTimeInterval(7 * 86_400) }
         let earlier = EnduranceProjection.compute(weeklyBests: earlierBests, plan: snapshot.plan, profile: profile, today: fourWeeksAgo).currentLevel
         let change: String = {
             guard let level = p.currentLevel, let earlier else { return "" }
             let d = Int(level - earlier)
-            return d == 0 ? " Same as 4 weeks ago." : " \(d > 0 ? "Up" : "Down") \(abs(d)) yd in 4 weeks."
+            return d == 0 ? "" : " \(d > 0 ? "Up" : "Down") \(abs(d)) yd in 4 weeks."
         }()
-        if !profile.hasStarted() {
+        if !profile.hasStarted(today) {
             let start = profile.trainingStartDate
-            let days = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: .now), to: Calendar.current.startOfDay(for: start)).day ?? 0
+            let days = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: today), to: Calendar.current.startOfDay(for: start)).day ?? 0
             return CoachVerdict(headline: "Training starts \(days <= 6 ? start.formatted(.dateTime.weekday(.wide)) : start.formatted(.dateTime.month(.abbreviated).day())).",
                                 detail: "Rest up. Week one: \(profile.swimDaysPerWeek) easy swims, the longest about \(Int(profile.currentLongestOverride ?? 350)) yd.",
                                 tint: .accentColor)
         }
-        if let trip = profile.trip(on: .now), trip.mode.interruptsTraining {
+        if let trip = profile.trip(on: today), trip.mode.interruptsTraining {
             return CoachVerdict(headline: "Travelling until \(trip.end.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())).",
                                 detail: trip.mode == .noSwim ? "No swims planned. 15 minutes of bands and core most days keeps shoulders ready; strength sessions count."
                                                              : "Short easy hotel-pool swims if the day allows. Nothing is marked missed.",
@@ -213,27 +214,19 @@ struct CoachVerdict {
                                 detail: "Re-entry week: \(m.advice == .repeatLastWeek ? "repeat your last full week" : "about 15% easier than before the trip"), then progress again. The plan budgets for this.",
                                 tint: .accentColor)
         }
-        switch p.status {
-        case .noData:
+        // The Dashboard card's own answer, so the two screens can't disagree.
+        let check = RaceDayCheck.make(swims: sessions.map(MilestoneSwim.init), snapshot: snapshot, profile: profile, phases: phases, today: today)
+        if p.status == .noData, check.verdict == .tooEarly {
             return CoachVerdict(headline: "Fresh start.",
-                                detail: "Week \(max(m.completeWeeks + 1, 1)) of your season. Swim twice this week to keep it.",
+                                detail: "Week \(max(m.completeWeeks + 1, 1)) of your season. \(RaceDayCheck.keepWeekText(m.currentWeek, profile: profile))",
                                 tint: .blue)
-        case .goalReached:
-            return CoachVerdict(headline: "Goal distance done.", detail: "Now it's about open water, pace and staying healthy.", tint: .green)
-        case .ahead:
-            return CoachVerdict(headline: "Ahead of plan.", detail: "Current level \(Int(p.currentLevel ?? 0)) yd.\(change)", tint: .green)
-        case .onTrack:
-            return CoachVerdict(headline: "On track.", detail: "Current level \(Int(p.currentLevel ?? 0)) yd.\(change)", tint: .blue)
-        case .behind where (p.currentLevel ?? 0) >= p.expectedNow * 0.9:
-            // Close to the plan today, but the trend reaches the goal late.
-            let weeks = abs(p.weeksVersusGoalDate ?? 0)
-            return CoachVerdict(headline: "Behind pace.",
-                                detail: "Current level \(Int(p.currentLevel ?? 0)) yd. At this rate the goal comes \(weeks) week\(weeks == 1 ? "" : "s") late.\(change)",
-                                tint: .orange)
-        case .behind:
-            let gap = Int(p.expectedNow - (p.currentLevel ?? 0))
-            return CoachVerdict(headline: "Behind by \(gap) yd.", detail: "Current level \(Int(p.currentLevel ?? 0)) yd; plan expects \(Int(p.expectedNow)).\(change)", tint: .orange)
         }
+        // The change is in the longest-swim level, so it only follows a sentence about distance.
+        let aboutDistance = check.verdict == .onTrack
+            || (check.verdict == .atRisk && check.rows.contains { $0.kind == .distance && $0.state == .attention })
+        return CoachVerdict(headline: check.standaloneHeadline,
+                            detail: check.detail + (aboutDistance ? change : ""),
+                            tint: check.verdict.tint)
     }
 }
 
@@ -478,8 +471,9 @@ struct CoachKnowsView: View {
 
     var body: some View {
         let profile = ProfileStore.shared.profile
-        let snap = ProgressSnapshot.make(sessions: sessions.map(SessionPoint.init), workouts: workouts.map(WorkoutPoint.init),
+        let snap = ProgressSnapshot.make(sessions: SessionPoint.points(sessions, workouts: workouts), workouts: workouts.map(WorkoutPoint.init),
                                          profile: profile, phases: phases.map(\.snapshot))
+        let raceDay = RaceDayCheck.make(swims: sessions.map(MilestoneSwim.init), snapshot: snap, profile: profile, phases: phases.map(\.snapshot))
         NavigationStack {
             List {
                 Section("Goal") {
@@ -492,7 +486,7 @@ struct CoachKnowsView: View {
                     LabeledContent("Kept weeks", value: "\(snap.metrics.keptWeeksTotal) · streak \(snap.metrics.keptStreak)")
                     LabeledContent("Days since last swim", value: snap.metrics.daysSinceLastSwim.map(String.init) ?? "—")
                     LabeledContent("Strength (last 4 wks)", value: "\(StrengthStore.shared.sessions.filter { $0.date > Calendar.current.date(byAdding: .day, value: -28, to: .now)! }.count)")
-                    Text(snap.projection.summary(goal: profile.goalDistance))
+                    Text(raceDay.sentence)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }

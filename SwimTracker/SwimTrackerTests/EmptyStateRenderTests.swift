@@ -18,8 +18,8 @@ final class EmptyStateRenderTests: XCTestCase {
         let p = AthleteProfile.default
         let phases = SeasonPlanner.generate(profile: p)
         let m = TrainingMetrics.compute(sessions: [], workouts: [], profile: p)
-        let proj = EnduranceProjection.compute(weeklyBests: [], plan: PlanCurve(profile: p, phases: phases), profile: p)
-        render("ontrack", OnTrackCard(projection: proj, profile: p))
+        let snapshot = ProgressSnapshot.make(sessions: [], workouts: [], profile: p, phases: phases)
+        render("ontrack", OnTrackCard(check: RaceDayCheck.make(swims: [], snapshot: snapshot, profile: p, phases: phases)))
         render("consistency", ConsistencyCard(metrics: m, profile: p, phaseName: "Rebuild phase"))
         render("tiles", LazyVGrid(columns: [GridItem(.adaptive(minimum: 150))]) {
             TrendTileView(title: "Longest continuous", tile: .make(weekly: []), format: { "\(Int($0))" })

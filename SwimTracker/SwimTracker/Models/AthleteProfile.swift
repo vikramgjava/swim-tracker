@@ -245,6 +245,9 @@ struct AthleteProfile: Codable, Equatable {
 
     var eventDistanceYards: Double { eventDistanceMiles * 1760 }
 
+    /// Where projections stop growing: the pool goal, or the crossing if that is longer.
+    var projectionCap: Double { max(goalDistance, eventDistanceYards) }
+
     var formattedGoal: String {
         "\(Int(goalDistance).formatted()) yd continuous by \(goalDate.formatted(date: .abbreviated, time: .omitted))"
     }
