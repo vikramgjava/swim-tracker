@@ -198,6 +198,43 @@ final class CoachNetworkTests: XCTestCase {
         do { _ = try await send(); XCTFail() } catch { XCTAssertTrue(error.localizedDescription.contains("busy")) }
     }
 
+    /// The follow-up request after a tool call must return thinking blocks exactly as received, signature included.
+    func testStreamedThinkingIsSentBackIntact() async throws {
+        service.useStreaming = true
+        func start(_ i: Int, _ block: [String: Any]) -> [String: Any] { ["type": "content_block_start", "index": i, "content_block": block] }
+        func delta(_ i: Int, _ d: [String: Any]) -> [String: Any] { ["type": "content_block_delta", "index": i, "delta": d] }
+        func stop(_ i: Int) -> [String: Any] { ["type": "content_block_stop", "index": i] }
+        let events: [[String: Any]] = [
+            ["type": "message_start", "message": [:] as [String: Any]],
+            // Thinking text omitted (the default): only a signature arrives.
+            start(0, ["type": "thinking", "thinking": "", "signature": ""]),
+            delta(0, ["type": "signature_delta", "signature": "sig-A"]),
+            stop(0),
+            start(1, ["type": "thinking", "thinking": "", "signature": ""]),
+            delta(1, ["type": "thinking_delta", "thinking": "Check the "]),
+            delta(1, ["type": "thinking_delta", "thinking": "last swim."]),
+            delta(1, ["type": "signature_delta", "signature": "sig-B"]),
+            stop(1),
+            start(2, ["type": "tool_use", "id": "n1", "name": "save_coach_note", "input": [:] as [String: Any]]),
+            delta(2, ["type": "input_json_delta", "partial_json": #"{"text": "Swam 450 yd nonstop", "category": "general"}"#]),
+            stop(2),
+            ["type": "message_delta", "delta": ["stop_reason": "tool_use"]],
+            ["type": "message_stop"]
+        ]
+        MockAPI.responses = [(200, sse(events)), (200, replyStream(headline: "On track"))]
+        let out = try await send("Am I on track?")
+        XCTAssertEqual(CoachReply.decode(out)?.headline, "On track")
+        XCTAssertEqual(MockAPI.requests.count, 2)
+        let messages = try XCTUnwrap(MockAPI.requests.last?["messages"] as? [[String: Any]])
+        XCTAssertEqual(messages.count, 3)
+        let sent = try XCTUnwrap(messages[1]["content"] as? [[String: Any]])
+        XCTAssertEqual(sent.map { $0["type"] as? String }, ["thinking", "thinking", "tool_use"])
+        XCTAssertEqual(sent[0]["thinking"] as? String, "")
+        XCTAssertEqual(sent[0]["signature"] as? String, "sig-A")
+        XCTAssertEqual(sent[1]["thinking"] as? String, "Check the last swim.")
+        XCTAssertEqual(sent[1]["signature"] as? String, "sig-B")
+    }
+
     func testPartialPreviewParsing() {
         XCTAssertEqual(StreamAssembler.partialString(after: "headline", in: #"{"headline": "Swim thr"#), "Swim thr")
         XCTAssertEqual(StreamAssembler.partialArray(after: "bullets", in: #"{"headline":"x","bullets":["one","tw"#), ["one", "tw"])

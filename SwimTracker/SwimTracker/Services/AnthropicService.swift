@@ -924,8 +924,14 @@ struct StreamAssembler {
                 blocks[index]["text"] = ((blocks[index]["text"] as? String) ?? "") + ((delta["text"] as? String) ?? "")
             case "input_json_delta":
                 partialJSON[index, default: ""] += (delta["partial_json"] as? String) ?? ""
+            // Thinking blocks go back to the API unchanged with the tool results; without their signature it rejects them.
+            // The thinking text itself is often empty, which is fine as long as the signature is there.
+            case "thinking_delta":
+                blocks[index]["thinking"] = ((blocks[index]["thinking"] as? String) ?? "") + ((delta["thinking"] as? String) ?? "")
+            case "signature_delta":
+                blocks[index]["signature"] = ((blocks[index]["signature"] as? String) ?? "") + ((delta["signature"] as? String) ?? "")
             default:
-                break // thinking or other deltas are ignored
+                break // other deltas are ignored
             }
         case "content_block_stop":
             guard let index = event["index"] as? Int, index < blocks.count else { throw AnthropicError.parseError }
