@@ -335,6 +335,30 @@ enum WorkoutSource: String {
     case builtin, coach
 }
 
+/// Was the week's longer swim done? It can be swum on any day.
+enum LongSwim {
+    /// For each session: nil when no longer swim was planned that week, else whether this swim did it.
+    static func marks(for sessions: [SwimSession], workouts: [Workout]) -> [Bool?] {
+        let planned = Dictionary(grouping: workouts.filter(\.isLongSwim)) { SeasonCalendar.weekStart(for: $0.scheduledDate) }
+        return sessions.map { s in
+            planned[SeasonCalendar.weekStart(for: s.date)].map { $0.contains { covers(s, $0) } }
+        }
+    }
+
+    /// A swim does the longer swim when it covers most of its yards, or of its longest piece without stopping.
+    static func covers(_ s: SwimSession, _ w: Workout) -> Bool {
+        let share = SwimCount.planShare
+        let isOwn = s.workoutId == w.id.uuidString
+        if isOwn && s.distance + 1 >= Double(w.actualTotalDistance) * share { return true }
+        // Logged without lengths: "longest without stopping" is unknown, so only the total can tell, and only if it isn't another swim.
+        guard s.detailedData != nil else { return s.workoutId == nil && s.distance + 1 >= Double(w.actualTotalDistance) * share }
+        return s.longestContinuousDistance + 1 >= Double(w.longestPiece) * share
+    }
+
+    /// For one week's marks: done, or none was planned.
+    static func isSettled(_ marks: [Bool?]) -> Bool { marks.contains(true) || !marks.contains(false) }
+}
+
 
 /// One-time move of the training start to Monday, Dec 7, 2026 (the athlete starts swimming then, not the week they
 /// finished setup). Only when nothing has been swum since the old start; built-in swims before it are removed.

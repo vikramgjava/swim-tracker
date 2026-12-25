@@ -43,7 +43,8 @@ enum ClaudeBridge {
                 "preferredSwimDays": profile.preferredSwimDays.map { AthleteProfile.weekdayName($0) },
                 "strengthDays": profile.strengthDays.map { AthleteProfile.weekdayName($0) },
                 "heavyLegDays": profile.heavyLegDays.map { AthleteProfile.weekdayName($0) },
-                "keptWeekRule": "\(profile.minimumWeekSwims) swims of \(profile.minimumSwimMinutes)+ minutes",
+                "keptWeekRule": "\(profile.minimumWeekSwims) swims of \(SwimCount.ruleText(profile)); one of them must be the week's longer swim",
+                "swimDaysAreFlexible": true,
                 "startingEstimateYards": profile.currentLongestOverride as Any? ?? NSNull(),
                 "about": profile.athleteNotes
             ] as [String: Any],
@@ -59,7 +60,7 @@ enum ClaudeBridge {
                     "sets": w.sets.map { ["type": $0.type, "reps": $0.reps, "distance": $0.distance, "rest": $0.rest, "instructions": $0.instructions] as [String: Any] }
                 ] as [String: Any]
             },
-            "sessions": sessions.map { s in
+            "sessions": zip(sessions, SessionPoint.points(sessions, workouts: workouts)).map { s, point in
                 var d: [String: Any] = [
                     "date": stamp.string(from: s.date), "day": iso(s.date), "distanceYards": Int(s.distance), "minutes": Int(s.duration),
                     "effort": s.difficulty, "longestContinuousYards": Int(s.longestContinuousDistance),
@@ -68,6 +69,8 @@ enum ClaudeBridge {
                     "fromAppleWatch": s.healthKitId != nil
                 ]
                 if let m = s.longestSingleSet { d["longestContinuousMinutes"] = (m.duration / 60 * 10).rounded() / 10 }
+                if let planned = point.plannedYards { d["plannedYards"] = Int(planned) }
+                if let long = point.isLongSwim { d["didLongerSwim"] = long }
                 if let t = s.waterTemperatureF { d["waterTempF"] = Int(t) }
                 if let data = s.detailedData {
                     d["sets"] = data.sets.map { set in

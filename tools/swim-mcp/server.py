@@ -86,6 +86,12 @@ def weekly(d, weeks):
         buckets.setdefault(week_start(session_day(s)), []).append(s)
     rule = d["profile"].get("keptWeekRule", "2 swims of 20+ minutes").split()
     need, minutes = int(rule[0]), int(rule[3].rstrip("+"))
+
+    def counts(s):
+        # Same rule as the app: long enough, or at least 80% of the planned yards (older exports lack plannedYards).
+        planned = s.get("plannedYards") or 0
+        return s["minutes"] >= minutes or (planned > 0 and s["distanceYards"] + 1 >= planned * 0.8)
+
     this = week_start(dt.date.today())
     rows = []
     for i in range(weeks - 1, -1, -1):
@@ -97,7 +103,9 @@ def weekly(d, weeks):
             "swims": len(ss),
             "yards": sum(s["distanceYards"] for s in ss),
             "longestContinuousYards": max((s["longestContinuousYards"] for s in ss), default=0),
-            "kept": sum(1 for s in ss if s["minutes"] >= minutes) >= need,
+            # One swim must be the longer one, in weeks that planned one (older exports lack didLongerSwim).
+            "kept": sum(1 for s in ss if counts(s)) >= need
+                    and (any(s.get("didLongerSwim") for s in ss) or not any(s.get("didLongerSwim") is False for s in ss)),
             "plannedWorkouts": len(planned),
             "completedWorkouts": sum(1 for x in planned if x["completed"]),
             "stopReasons": sorted({r for s in ss for r in s.get("stopReasons", [])}),

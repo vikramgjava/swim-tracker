@@ -227,7 +227,7 @@ struct ConsistencyCalendar: View {
                     }
                 }
                 .dynamicTypeSize(...DynamicTypeSize.large)
-                chartCaption("Each column is a week (oldest left). Filled squares are swim days; a green dot means the week was kept (\(profile.minimumWeekSwims)+ swims of \(profile.minimumSwimMinutes)+ min).")
+                chartCaption("Each column is a week (oldest left). Filled squares are swim days; a green dot means the week was kept (\(profile.minimumWeekSwims)+ planned swims, or any swims of \(profile.minimumSwimMinutes)+ min, one of them the longer swim).")
             }
         }
     }

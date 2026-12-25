@@ -408,6 +408,7 @@ struct HealthKitImportSheet: View {
             existing.difficulty = importDifficulty
             if !importNotes.isEmpty { existing.notes = importNotes }
             if let reasons = StopReason.encode(importReasons) { existing.stopReason = reasons }
+            AutoImportService.link(existing, toWorkoutId: linkedWorkoutId, in: modelContext)
             try? modelContext.save()
             showImportSuccess = true
             return

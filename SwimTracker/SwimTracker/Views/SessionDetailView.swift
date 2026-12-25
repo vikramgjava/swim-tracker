@@ -524,6 +524,7 @@ struct SessionDetailView: View {
 
     private func deleteSession() {
         if let id = session.healthKitId { DismissedImports.add(id) }
+        AutoImportService.passLink(from: session, to: recentSessions)
         modelContext.delete(session)
         dismiss()
     }

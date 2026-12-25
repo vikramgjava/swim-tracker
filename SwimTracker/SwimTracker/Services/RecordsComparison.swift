@@ -101,6 +101,10 @@ struct RecordsComparison {
         /// > 1 when the workout took longer than its lengths and set rests add up to (short wall rests not recorded).
         var restScale: Double = 1
         var shape: DataQuality.SwimShape? = nil
+        /// Yards of the workout planned for this swim, for the kept-week rule.
+        var plannedYards: Double? = nil
+        /// See `LongSwim.marks`.
+        var isLongSwim: Bool? = nil
     }
 
     /// The swims behind a value, for "open the swim" and "this looks wrong".
@@ -178,7 +182,8 @@ struct RecordsComparison {
         }
         let kept: ([Swim]) -> Double = { list in
             Double(Dictionary(grouping: list) { SeasonCalendar.weekStart(for: $0.date) }.values.filter { week in
-                week.filter { $0.minutes >= Double(profile.minimumSwimMinutes) }.count >= profile.minimumWeekSwims
+                let counting = week.filter { SwimCount.counts(minutes: $0.minutes, yards: $0.distance, plannedYards: $0.plannedYards, profile: profile) }.count
+                return SwimCount.weekIsKept(countingSwims: counting, longMarks: week.map(\.isLongSwim), profile: profile)
             }.count)
         }
         let totals = [

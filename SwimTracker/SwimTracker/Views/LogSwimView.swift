@@ -121,7 +121,8 @@ struct LogSwimView: View {
             duration: Double(duration),
             notes: notes,
             difficulty: difficulty,
-            workoutId: (plannedWorkout ?? AutoImportService.matchPlannedWorkout(for: date, in: modelContext))?.id.uuidString,
+            workoutId: (plannedWorkout ?? AutoImportService.matchPlannedWorkout(for: date, yards: Double(distance),
+                                                                                    longest: detail?.longestContinuousDistance, openWater: isOpenWater, in: modelContext))?.id.uuidString,
             detailedData: detail
         )
         session.stopReason = StopReason.encode(reasons)

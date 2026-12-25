@@ -314,9 +314,15 @@ struct WorkoutDetailView: View {
         let now = doneDate
         workout.isCompleted = true
         workout.completedDate = now
-        let session = SwimSession(date: now, distance: Double(workout.actualTotalDistance), duration: Double(quickMinutes),
-                                  notes: "\(workout.title) (marked done)", difficulty: doneEffort, workoutId: workout.id.uuidString)
-        modelContext.insert(session)
+        // Already imported from the Watch or logged that day? Link that swim instead of adding a second copy.
+        let unlinked = ((try? modelContext.fetch(FetchDescriptor<SwimSession>())) ?? []).filter { $0.workoutId == nil }
+        if let i = AutoImportService.matchingManualSession(date: now, distance: Double(workout.actualTotalDistance), in: unlinked) {
+            unlinked[i].workoutId = workout.id.uuidString
+            workout.completedDate = unlinked[i].date
+        } else {
+            modelContext.insert(SwimSession(date: now, distance: Double(workout.actualTotalDistance), duration: Double(quickMinutes),
+                                            notes: "\(workout.title) (marked done)", difficulty: doneEffort, workoutId: workout.id.uuidString))
+        }
         do {
             try modelContext.save()
             Haptics.success()

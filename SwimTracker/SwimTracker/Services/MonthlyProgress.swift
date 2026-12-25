@@ -2,7 +2,7 @@ import Foundation
 
 /// Month-by-month and day-by-day distance (the "Monthly Progress" view and the swim calendar grid).
 enum MonthlyProgress {
-    struct Swim { var date: Date; var yards: Double; var longest: Double; var minutes: Double = 0 }
+    struct Swim { var date: Date; var yards: Double; var longest: Double; var minutes: Double = 0; var plannedYards: Double? = nil; var isLongSwim: Bool? = nil }
 
     struct Day: Identifiable, Equatable {
         var id: Int { day }

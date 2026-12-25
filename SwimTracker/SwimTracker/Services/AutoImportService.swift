@@ -64,7 +64,9 @@ final class AutoImportService {
             }
 
             let effort = await healthKit.fetchEffortScore(for: workout)
-            let planned = Self.matchPlannedWorkout(for: basics.date, in: modelContext)
+            let planned = Self.matchPlannedWorkout(for: basics.date, yards: basics.distance,
+                                                   longest: details?.effectiveLongestContinuousDistance,
+                                                   openWater: Self.isOpenWater(workout), in: modelContext)
 
             let session = SwimSession(
                 date: basics.date,
@@ -104,13 +106,37 @@ final class AutoImportService {
         return imported.count
     }
 
-    /// An incomplete planned workout on the same day as the swim, else one planned for the day before
-    /// (a swim done a day late). Never a future day's workout.
-    static func matchPlannedWorkout(for date: Date, in context: ModelContext) -> Workout? {
+    /// The planned workout a swim did. Swim days are flexible, so any open workout of the same week can match.
+    static func matchPlannedWorkout(for date: Date, yards: Double, longest: Double?, openWater: Bool = false, in context: ModelContext) -> Workout? {
         let open = (try? context.fetch(FetchDescriptor<Workout>(predicate: #Predicate { !$0.isCompleted }))) ?? []
-        return matchPlanned(for: date, among: open.map { ($0.scheduledDate, $0) }).map { $0 }
+        return matchPlannedWorkout(for: date, yards: yards, longest: longest, openWater: openWater, among: open)
     }
 
+    private static func isOpenWater(_ workout: HKWorkout) -> Bool {
+        (workout.metadata?[HKMetadataKeySwimmingLocationType] as? NSNumber)?.intValue == HKWorkoutSwimmingLocationType.openWater.rawValue
+    }
+
+    /// First that day's workout, if the swim covers most of it. Then the workout of that week, planned for any day, that the
+    /// swim covers and is closest to in yards. Else, for a swim cut short, that day's workout or the day before's.
+    /// An open water swim takes that week's open water workout first, and a pool swim takes it last.
+    /// `longest`: longest piece without stopping, nil when unknown.
+    static func matchPlannedWorkout(for date: Date, yards: Double, longest: Double?, openWater: Bool = false, among open: [Workout]) -> Workout? {
+        func covers(_ w: Workout) -> Bool {
+            guard yards + 1 >= Double(w.actualTotalDistance) * SwimCount.planShare else { return false }
+            guard w.isLongSwim, let longest else { return true }
+            return longest + 1 >= Double(w.longestPiece) * SwimCount.planShare
+        }
+        let sorted = open.sorted { $0.scheduledDate < $1.scheduledDate }
+        let week = SeasonCalendar.weekStart(for: date)
+        if openWater, let planned = sorted.first(where: { SeasonCalendar.weekStart(for: $0.scheduledDate) == week && $0.isOpenWater && covers($0) }) { return planned }
+        if let sameDay = sorted.first(where: { Calendar.current.isDate($0.scheduledDate, inSameDayAs: date) && covers($0) }) { return sameDay }
+        let sameWeek = sorted.filter { SeasonCalendar.weekStart(for: $0.scheduledDate) == week && covers($0) }
+        let pool = sameWeek.filter { !$0.isOpenWater }
+        return (openWater || pool.isEmpty ? sameWeek : pool).min { abs(Double($0.actualTotalDistance) - yards) < abs(Double($1.actualTotalDistance) - yards) }
+            ?? matchPlanned(for: date, among: sorted.map { ($0.scheduledDate, $0) })
+    }
+
+    /// By day only: planned for the same day, else for the day before (a swim done a day late).
     static func matchPlanned<T>(for date: Date, among candidates: [(Date, T)], calendar: Calendar = .current) -> T? {
         if let sameDay = candidates.first(where: { calendar.isDate($0.0, inSameDayAs: date) }) {
             return sameDay.1
@@ -128,6 +154,25 @@ final class AutoImportService {
         if basics.duration > 0 { manual.duration = basics.duration }
         if let details { manual.detailedData = details }
         manual.applyHealthKitMetadata(from: workout)
+    }
+
+    /// Links an unlinked swim to the planned workout it did, and ticks that workout off.
+    static func link(_ session: SwimSession, toWorkoutId id: String?, in context: ModelContext) {
+        guard session.workoutId == nil, let workout = Workout.find(idString: id, in: context) else { return }
+        session.workoutId = workout.id.uuidString
+        workout.isCompleted = true
+        workout.completedDate = session.date
+    }
+
+    /// Before deleting a swim: if it is a duplicate (the same swim also came from the Watch, or was logged twice), the copy
+    /// that stays takes over its planned workout. Otherwise the workout stays done with no swim linked to it.
+    static func passLink(from deleted: SwimSession, to sessions: [SwimSession]) {
+        guard let id = deleted.workoutId else { return }
+        let others = sessions.filter { $0 !== deleted }
+        guard !others.contains(where: { $0.workoutId == id }) else { return }
+        let unlinked = others.filter { $0.workoutId == nil }
+        guard let index = matchingManualSession(date: deleted.date, distance: deleted.distance, in: unlinked) else { return }
+        unlinked[index].workoutId = id
     }
 
     /// Fresh check (not a cached query) for a session with this HealthKit id.

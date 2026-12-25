@@ -60,8 +60,16 @@ struct StatisticsView: View {
             : range.start(profile: profile, earliest: allSessions.first?.date)
         let swims = allSwims.filter { $0.date >= start }
         let rangeSessions = allSessions.filter { $0.date >= start }
-        let snapshot = ProgressSnapshot.make(sessions: allSessions.map(SessionPoint.init), workouts: allWorkouts.map(WorkoutPoint.init),
+        let snapshot = ProgressSnapshot.make(sessions: SessionPoint.points(allSessions, workouts: allWorkouts), workouts: allWorkouts.map(WorkoutPoint.init),
                                              profile: profile, phases: phaseSpecs)
+        let plannedYards = SwimCount.plannedYards(for: allSessions, workouts: allWorkouts)
+        let longMarks = LongSwim.marks(for: allSessions, workouts: allWorkouts)
+        let comparisonSwims = allSessions.indices.map { i in
+            var swim = RecordsComparison.Swim(allSessions[i])
+            swim.plannedYards = plannedYards[i]
+            swim.isLongSwim = longMarks[i]
+            return swim
+        }
         let technique = rangeSessions.compactMap(TechniqueAnalytics.SwimData.init)
         let poolYards = profile.poolUnit == .yards ? Double(profile.poolLength) : Double(profile.poolLength) * 1.09361
         let now = Date.now
@@ -123,14 +131,19 @@ struct StatisticsView: View {
             }
 
             // 3. Consistent
-            let monthSwims = allSessions.map { MonthlyProgress.Swim(date: $0.date, yards: $0.distance, longest: $0.longestContinuousDistance, minutes: $0.duration) }
+            let monthSwims = allSessions.indices.map { i in
+                let s = allSessions[i]
+                return MonthlyProgress.Swim(date: s.date, yards: s.distance, longest: s.longestContinuousDistance, minutes: s.duration,
+                                            plannedYards: plannedYards[i], isLongSwim: longMarks[i])
+            }
             let months = MonthlyProgress.months(monthSwims)
             StatQuestion(id: "consistent", title: "Am I consistent?", takeaway: StatsInsights.consistencyTakeaway(metrics: snapshot.metrics)) {
                 ChartCard { WeekVsWeekCard(swims: monthSwims) }
                 MonthlyProgressCard(months: months, swims: monthSwims)
                 ChartCard {
                     SwimCalendarGrid(weeks: SwimGrid.weeks(monthSwims, keptRule: { week in
-                        week.filter { $0.minutes >= Double(profile.minimumSwimMinutes) }.count >= profile.minimumWeekSwims
+                        let counting = week.filter { SwimCount.counts(minutes: $0.minutes, yards: $0.yards, plannedYards: $0.plannedYards, profile: profile) }.count
+                        return SwimCount.weekIsKept(countingSwims: counting, longMarks: week.map(\.isLongSwim), profile: profile)
                     }, tripDay: { profile.trip(on: $0)?.mode.interruptsTraining == true }), sessions: allSessions)
                 }
             } more: {
@@ -184,7 +197,7 @@ struct StatisticsView: View {
             // 7. Records and totals (compares its own three windows; not affected by the range control)
             StatQuestion(id: "records", title: "Records and totals",
                          takeaway: "Last 4 weeks, this season and all time side by side. The range control above doesn't change this section.") {
-                RecordsComparisonCard(comparison: RecordsComparison.compute(swims: allSessions.map(RecordsComparison.Swim.init), profile: profile, excluded: excluded),
+                RecordsComparisonCard(comparison: RecordsComparison.compute(swims: comparisonSwims, profile: profile, excluded: excluded),
                                       sessions: allSessions, suspects: PaceFilter.suspects(allSessions))
             } more: {
                 let analysed = allSessions.filter { $0.analysis != nil }.count

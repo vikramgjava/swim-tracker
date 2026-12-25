@@ -52,6 +52,20 @@ final class Workout {
         return main.isEmpty ? nil : main
     }
 
+    /// The week's longer swim, whichever day it is swum.
+    var isLongSwim: Bool {
+        let f = focus.lowercased()
+        return f.contains("long") && !f.contains("technique")
+    }
+
+    var isOpenWater: Bool { focus.lowercased().contains("open water") || sets.contains { $0.type == "Open Water" } }
+
+    /// Yards of the longest single piece.
+    var longestPiece: Int { sets.map(\.distance).max() ?? totalDistance }
+
+    /// The day it was swum, or the day it is suggested for.
+    var displayDate: Date { isCompleted ? completedDate ?? scheduledDate : scheduledDate }
+
     var actualTotalDistance: Int {
         let setsTotal = sets.reduce(0) { $0 + ($1.reps * $1.distance) }
         return setsTotal > 0 ? setsTotal : totalDistance

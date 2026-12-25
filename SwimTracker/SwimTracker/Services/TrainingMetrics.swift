@@ -8,12 +8,92 @@ struct SessionPoint {
     var longestContinuous: Double
     var longestContinuousSeconds: Double?
     var isOpenWater: Bool = false
+    /// Yards of the workout planned for this swim; nil when nothing was planned.
+    var plannedYards: Double? = nil
+    /// Did this swim do the week's longer swim? nil when none was planned that week.
+    var isLongSwim: Bool? = nil
+}
+
+/// Does a swim count toward keeping the week? It does when it covers most of what was planned for it,
+/// or lasts the minimum minutes. Early planned swims are shorter than the minimum, so time alone isn't enough.
+enum SwimCount {
+    /// Share of the planned yards that counts as having done the planned swim.
+    static let planShare = 0.8
+
+    static func counts(minutes: Double, yards: Double, plannedYards: Double?, profile: AthleteProfile) -> Bool {
+        if minutes >= Double(profile.minimumSwimMinutes) { return true }
+        guard let plannedYards, plannedYards > 0 else { return false }
+        // One yard of slack: Watch distances are converted and can land just under a full length.
+        return yards + 1 >= plannedYards * planShare
+    }
+
+    /// Planned yards for each session, in the same order as `sessions`. Tried in turn: the linked workout, a workout
+    /// planned that day, then a completed workout from the same week (a planned swim done on another day), closest day first.
+    /// One workout never serves two unlinked swims, and the order of `sessions` doesn't matter.
+    static func plannedYards(for sessions: [SwimSession], workouts: [Workout]) -> [Double?] {
+        let cal = Calendar.current
+        let byId = Dictionary(workouts.map { ($0.id.uuidString, $0) }, uniquingKeysWith: { a, _ in a })
+        var used = Set(sessions.compactMap(\.workoutId))
+        var matched: [Workout?] = sessions.map { s in s.workoutId.flatMap { byId[$0] } }
+
+        // Oldest swim first, so the result is the same however the sessions are sorted.
+        func unmatched() -> [Int] {
+            sessions.indices.filter { matched[$0] == nil }.sorted {
+                let a = sessions[$0], b = sessions[$1]
+                return a.date != b.date ? a.date < b.date : a.distance > b.distance
+            }
+        }
+
+        let byDay = Dictionary(grouping: workouts) { cal.startOfDay(for: $0.scheduledDate) }
+        for i in unmatched() {
+            let sameDay = byDay[cal.startOfDay(for: sessions[i].date)] ?? []
+            guard let w = sameDay.first(where: { !used.contains($0.id.uuidString) }) else { continue }
+            used.insert(w.id.uuidString)
+            matched[i] = w
+        }
+
+        let doneByWeek = Dictionary(grouping: workouts.filter { $0.isCompleted && !used.contains($0.id.uuidString) }) {
+            SeasonCalendar.weekStart(for: $0.scheduledDate)
+        }
+        if !doneByWeek.isEmpty {
+            var pairs: [(session: Int, workout: Workout, days: Int)] = []
+            for i in unmatched() {
+                for w in doneByWeek[SeasonCalendar.weekStart(for: sessions[i].date)] ?? [] {
+                    pairs.append((i, w, abs(SeasonCalendar.days(from: sessions[i].date, to: w.scheduledDate))))
+                }
+            }
+            // Closest pairs first; ties go to the older swim, then the earlier workout.
+            let ordered = pairs.enumerated().sorted { x, y in
+                let (a, b) = (x.element, y.element)
+                if a.days != b.days { return a.days < b.days }
+                if a.session != b.session { return x.offset < y.offset }
+                return a.workout.scheduledDate < b.workout.scheduledDate
+            }
+            for (_, pair) in ordered where matched[pair.session] == nil && !used.contains(pair.workout.id.uuidString) {
+                used.insert(pair.workout.id.uuidString)
+                matched[pair.session] = pair.workout
+            }
+        }
+        return matched.map { $0.map { Double($0.actualTotalDistance) } }
+    }
+
+    /// A week is kept with enough counting swims, one of them the longer swim (when one was planned that week).
+    /// `longMarks`: `LongSwim.marks` for the week's swims.
+    static func weekIsKept(countingSwims: Int, longMarks: [Bool?], profile: AthleteProfile) -> Bool {
+        countingSwims >= profile.minimumWeekSwims && LongSwim.isSettled(longMarks)
+    }
+
+    /// The rule in words, to follow "swims of".
+    static func ruleText(_ profile: AthleteProfile) -> String {
+        "\(profile.minimumSwimMinutes)+ minutes, or covering at least \(Int(planShare * 100))% of the yards planned for that swim"
+    }
 }
 
 struct WorkoutPoint {
     var date: Date
     var isCompleted: Bool
     var distance: Int = 0
+    var isLongSwim: Bool = false
 }
 
 struct WeekRecord: Equatable {
@@ -26,6 +106,9 @@ struct WeekRecord: Equatable {
     var plannedWorkouts: Int
     var completedWorkouts: Int
     var kept: Bool
+    /// Whether the week's longer swim is done; nil when none is planned.
+    var longSwimDone: Bool? = nil
+    var openWaterSwims: Int = 0
     var plannedYards: Int = 0
     var minutes: Double = 0
     /// A declared trip (no swimming or hotel pool) covers most of this week: no streak penalty, not a missed week.
@@ -71,7 +154,11 @@ struct TrainingMetrics {
     var lastOpenWaterSwim: Date?
 
     static func weekIsKept(swims: [SessionPoint], profile: AthleteProfile) -> Bool {
-        swims.filter { $0.durationMinutes >= Double(profile.minimumSwimMinutes) }.count >= profile.minimumWeekSwims
+        SwimCount.weekIsKept(countingSwims: swims.filter { counts($0, profile: profile) }.count, longMarks: swims.map(\.isLongSwim), profile: profile)
+    }
+
+    static func counts(_ s: SessionPoint, profile: AthleteProfile) -> Bool {
+        SwimCount.counts(minutes: s.durationMinutes, yards: s.distance, plannedYards: s.plannedYards, profile: profile)
     }
 
     /// A week counts as travel when declared trips that interrupt swimming cover 4 or more of its days.
@@ -106,12 +193,14 @@ struct TrainingMetrics {
                 weekNumber: n,
                 weekStart: start,
                 swims: swims.count,
-                qualifyingSwims: swims.filter { $0.durationMinutes >= Double(profile.minimumSwimMinutes) }.count,
+                qualifyingSwims: swims.filter { counts($0, profile: profile) }.count,
                 totalDistance: swims.reduce(0) { $0 + $1.distance },
                 longestContinuous: swims.map(\.longestContinuous).max() ?? 0,
                 plannedWorkouts: planned.count,
                 completedWorkouts: planned.filter(\.isCompleted).count,
                 kept: weekIsKept(swims: swims, profile: profile),
+                longSwimDone: swims.contains { $0.isLongSwim == true } ? true : (planned.contains(where: \.isLongSwim) ? false : nil),
+                openWaterSwims: swims.filter(\.isOpenWater).count,
                 plannedYards: planned.reduce(0) { $0 + $1.distance },
                 minutes: swims.reduce(0) { $0 + $1.durationMinutes },
                 isTravel: isTravelWeek(start, profile: profile)
@@ -186,17 +275,29 @@ extension SessionPoint {
                   longestContinuousSeconds: s.longestSingleSet?.duration,
                   isOpenWater: s.isOpenWaterSwim)
     }
+
+    /// Points that also know what was planned; use this wherever kept weeks are computed.
+    static func points(_ sessions: [SwimSession], workouts: [Workout]) -> [SessionPoint] {
+        let planned = SwimCount.plannedYards(for: sessions, workouts: workouts)
+        let long = LongSwim.marks(for: sessions, workouts: workouts)
+        return sessions.indices.map { i in
+            var p = SessionPoint(sessions[i])
+            p.plannedYards = planned[i]
+            p.isLongSwim = long[i]
+            return p
+        }
+    }
 }
 
 extension WorkoutPoint {
     init(_ w: Workout) {
-        self.init(date: w.scheduledDate, isCompleted: w.isCompleted, distance: w.actualTotalDistance)
+        self.init(date: w.scheduledDate, isCompleted: w.isCompleted, distance: w.actualTotalDistance, isLongSwim: w.isLongSwim)
     }
 }
 
 extension TrainingMetrics {
     @MainActor
     static func compute(swimSessions sessions: [SwimSession], workouts: [Workout], profile: AthleteProfile, today: Date = .now) -> TrainingMetrics {
-        compute(sessions: sessions.map(SessionPoint.init), workouts: workouts.map(WorkoutPoint.init), profile: profile, today: today)
+        compute(sessions: SessionPoint.points(sessions, workouts: workouts), workouts: workouts.map(WorkoutPoint.init), profile: profile, today: today)
     }
 }
