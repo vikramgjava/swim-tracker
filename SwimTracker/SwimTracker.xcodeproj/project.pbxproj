@@ -22,7 +22,6 @@
 		A1B2C3D40000001D /* WorkoutSeeder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40000000D /* WorkoutSeeder.swift */; };
 		A1B2C3D40000001E /* SessionDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40000000E /* SessionDetailView.swift */; };
 		A1B2C3D40000001F /* HealthKitManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40000000F /* HealthKitManager.swift */; };
-		A1B2C3D400000092 /* UnitMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400000093 /* UnitMigration.swift */; };
 		A1B2C3D400000071 /* StatisticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400000070 /* StatisticsView.swift */; };
 		A1B2C3D400000073 /* SessionHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400000072 /* SessionHistoryView.swift */; };
 		A1B2C3D400000075 /* WorkoutAnalysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400000074 /* WorkoutAnalysis.swift */; };
@@ -37,6 +36,7 @@
 		A1B2C3D40000008B /* WeeklyProgressService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40000008A /* WeeklyProgressService.swift */; };
 		A1B2C3D40000008F /* EnduranceProgressionSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40000008E /* EnduranceProgressionSection.swift */; };
 		A1B2C3D400000091 /* EnduranceTarget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400000090 /* EnduranceTarget.swift */; };
+		A1B2C3D400000092 /* UnitMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400000093 /* UnitMigration.swift */; };
 		B14AC6999D505DAA8D710950 /* AthleteProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = B04AC6999D505DAA8D710950 /* AthleteProfile.swift */; };
 		B1218572F326436A489DF21F /* SeasonPhase.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0218572F326436A489DF21F /* SeasonPhase.swift */; };
 		B167F3ACD525D5B7C9EFCDBB /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B067F3ACD525D5B7C9EFCDBB /* KeychainStore.swift */; };
@@ -141,6 +141,7 @@
 		A1B2C3D40000000E /* SessionDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionDetailView.swift; sourceTree = "<group>"; };
 		A1B2C3D40000000F /* HealthKitManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitManager.swift; sourceTree = "<group>"; };
 		A1B2C3D400000010 /* SwimTracker.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SwimTracker.entitlements; sourceTree = "<group>"; };
+		A1B2C3D400000031 /* SwimTracker.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SwimTracker.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1B2C3D400000070 /* StatisticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatisticsView.swift; sourceTree = "<group>"; };
 		A1B2C3D400000072 /* SessionHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionHistoryView.swift; sourceTree = "<group>"; };
 		A1B2C3D400000074 /* WorkoutAnalysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutAnalysis.swift; sourceTree = "<group>"; };
@@ -156,7 +157,6 @@
 		A1B2C3D40000008E /* EnduranceProgressionSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnduranceProgressionSection.swift; sourceTree = "<group>"; };
 		A1B2C3D400000090 /* EnduranceTarget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnduranceTarget.swift; sourceTree = "<group>"; };
 		A1B2C3D400000093 /* UnitMigration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnitMigration.swift; sourceTree = "<group>"; };
-		A1B2C3D400000031 /* SwimTracker.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SwimTracker.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B04AC6999D505DAA8D710950 /* AthleteProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AthleteProfile.swift; sourceTree = "<group>"; };
 		B0218572F326436A489DF21F /* SeasonPhase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeasonPhase.swift; sourceTree = "<group>"; };
 		B067F3ACD525D5B7C9EFCDBB /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
@@ -788,10 +788,10 @@
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = SwimTracker/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Alcatraz Training";
-				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
-				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "SwimTracker needs access to your swim workouts to automatically log your training sessions and provide better coaching recommendations.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "SwimTracker may save swim workouts you log in the app back to the Health app so your training history stays in sync.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -799,7 +799,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.vikramgjava.swimtracker;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -822,10 +822,10 @@
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = SwimTracker/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Alcatraz Training";
-				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
-				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "SwimTracker needs access to your swim workouts to automatically log your training sessions and provide better coaching recommendations.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "SwimTracker may save swim workouts you log in the app back to the Health app so your training history stays in sync.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -833,7 +833,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.vikramgjava.swimtracker;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
