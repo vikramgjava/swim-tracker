@@ -30,6 +30,34 @@ final class WatchWorkoutTests: XCTestCase {
         XCTAssertEqual(spec.blocks.count, 1)
     }
 
+    func testSingleSwimsKeepTheirRest() {
+        var pyramid = [WorkoutSet(type: "Warm-up", reps: 1, distance: 200, rest: 0, instructions: "Easy")]
+        pyramid += [50, 100, 150, 100, 50].map { WorkoutSet(type: "Main", reps: 1, distance: $0, rest: 20, instructions: "") }
+        let last = WatchWorkoutSpec.from(title: "Pyramid", sets: pyramid)
+        XCTAssertEqual(last.blocks.map { $0.rest?.goal }, [.seconds(20), .seconds(20), .seconds(20), .seconds(20), nil],
+                       "no rest after the very last swim")
+
+        pyramid.append(WorkoutSet(type: "Cool Down", reps: 1, distance: 100, rest: 0, instructions: ""))
+        let spec = WatchWorkoutSpec.from(title: "Pyramid", sets: pyramid)
+        XCTAssertEqual(spec.blocks.count, 5)
+        XCTAssertTrue(spec.blocks.allSatisfy { $0.rest?.goal == .seconds(20) })
+        XCTAssertTrue(spec.customWorkout.blocks.allSatisfy { $0.steps.map(\.purpose) == [.work, .recovery] })
+        XCTAssertEqual(spec.customWorkout.blocks[0].steps[1].step.goal, .time(20, .seconds))
+        XCTAssertTrue(CustomWorkout.supportsGoal(.time(20, .seconds), activity: .swimming, location: .indoor))
+    }
+
+    func testWarmupAndCooldownWithRestsBecomeBlocks() {
+        let spec = WatchWorkoutSpec.from(title: "Reps", sets: [
+            WorkoutSet(type: "Warm-up", reps: 4, distance: 50, rest: 15, instructions: ""),
+            WorkoutSet(type: "Main", reps: 4, distance: 100, rest: 30, instructions: ""),
+            WorkoutSet(type: "Cool Down", reps: 2, distance: 50, rest: 10, instructions: "")])
+        XCTAssertNil(spec.warmup)
+        XCTAssertNil(spec.cooldown)
+        XCTAssertEqual(spec.blocks.map(\.iterations), [4, 4, 2])
+        XCTAssertEqual(spec.blocks.map { $0.rest?.goal }, [.seconds(15), .seconds(30), .seconds(10)])
+        XCTAssertEqual(spec.totalYards, 200 + 400 + 100)
+    }
+
     func testBuildsAValidPoolSwimCustomWorkout() {
         let spec = WatchWorkoutSpec.from(title: "Technique", sets: sets())
         let w = spec.customWorkout

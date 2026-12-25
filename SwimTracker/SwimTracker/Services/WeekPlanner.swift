@@ -259,7 +259,11 @@ enum WeekPlanner {
         default:
             title = "Broken swim"
             let total = r(min(level * 0.9, 2400))
-            sets.append(("Main", 1, total, 0, "Swim it as one piece, but rest 10 s at every \(r(100)) yd"))
+            // Real reps with a real rest, so the Watch gets rest steps.
+            let piece = r(100)
+            let cue = "Think of it as one long swim with tiny breaks"
+            if total >= piece { sets.append(("Main", total / piece, piece, 10, cue)) }
+            if total % piece > 0 { sets.append(("Main", 1, total % piece, 0, cue)) }
             note = "Broken swim: feels like a long swim, with tiny breaks. Next time, drop a break."
         }
         sets.append(("Cool Down", 1, cool, 0, "Easy"))

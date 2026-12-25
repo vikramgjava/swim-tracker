@@ -28,6 +28,8 @@ struct WatchWorkoutSpec: Equatable {
 
     /// Maps the app's sets: a first "Warm-up" set becomes the warm-up, a last "Cool Down" set the cool-down, and
     /// every other set a repeated block (swim step with a distance goal, then a timed rest when the set has rest).
+    /// Single swims keep their rest too (pyramids and ladders are all single swims), unless nothing follows them.
+    /// A warm-up or cool-down with rests between reps is sent as a block, since those steps can't hold rests.
     static func from(title: String, sets: [WorkoutSet]) -> WatchWorkoutSpec {
         var remaining = sets.filter { $0.reps > 0 && $0.distance > 0 }
         func name(_ s: WorkoutSet) -> String {
@@ -35,20 +37,22 @@ struct WatchWorkoutSpec: Equatable {
             let base = s.type == "Main" ? "Swim" : s.type.capitalized
             return String((cue.isEmpty ? base : "\(base): \(cue)").prefix(40))
         }
+        func hasInnerRest(_ s: WorkoutSet) -> Bool { s.reps > 1 && s.rest > 0 }
         var warmup: Step?
-        if let first = remaining.first, first.type.lowercased().hasPrefix("warm") {
+        if let first = remaining.first, first.type.lowercased().hasPrefix("warm"), !hasInnerRest(first) {
             warmup = Step(goal: .yards(first.reps * first.distance), name: name(first))
             remaining.removeFirst()
         }
         var cooldown: Step?
-        if let last = remaining.last, last.type.lowercased().hasPrefix("cool") {
+        if let last = remaining.last, last.type.lowercased().hasPrefix("cool"), !hasInnerRest(last) {
             cooldown = Step(goal: .yards(last.reps * last.distance), name: name(last))
             remaining.removeLast()
         }
-        let blocks = remaining.map { s in
-            Block(iterations: s.reps,
-                  work: Step(goal: .yards(s.distance), name: name(s)),
-                  rest: s.rest > 0 && s.reps > 1 ? Step(goal: .seconds(s.rest), name: "Rest") : nil)
+        let blocks = remaining.enumerated().map { i, s in
+            let somethingFollows = i < remaining.count - 1 || cooldown != nil
+            return Block(iterations: s.reps,
+                         work: Step(goal: .yards(s.distance), name: name(s)),
+                         rest: s.rest > 0 && (s.reps > 1 || somethingFollows) ? Step(goal: .seconds(s.rest), name: "Rest") : nil)
         }
         return WatchWorkoutSpec(name: String(title.prefix(40)), warmup: warmup, blocks: blocks, cooldown: cooldown)
     }
@@ -88,7 +92,8 @@ struct WatchWorkoutSpec: Equatable {
 final class WatchScheduler {
     static let shared = WatchScheduler()
     private let log = Logger(subsystem: "com.vikramgjava.swimtracker", category: "Watch")
-    private static let sentKey = "watchSentWorkouts" // workout id -> yyyy-MM-dd
+    // workout id -> yyyy-MM-dd. V2: swims sent before rests were fixed count as not sent, so they go out again.
+    private static let sentKey = "watchSentWorkoutsV2"
 
     var lastError: String?
     private(set) var sent: [String: String] = UserDefaults.standard.dictionary(forKey: sentKey) as? [String: String] ?? [:]
@@ -132,6 +137,7 @@ final class WatchScheduler {
         var comps = Calendar.current.dateComponents([.year, .month, .day], from: workout.scheduledDate)
         comps.hour = hour
         comps.minute = 0
+        await removeCopies(named: spec.name, on: workout.scheduledDate)
         await WorkoutScheduler.shared.schedule(spec.plan, at: comps)
         sent[workout.id.uuidString] = CoachPromptBuilder.iso(workout.scheduledDate)
         UserDefaults.standard.set(sent, forKey: Self.sentKey)
@@ -140,11 +146,11 @@ final class WatchScheduler {
         return true
     }
 
-    /// Schedules the coming week's not-yet-sent swims (used when auto-send is on).
+    /// Schedules the coming week's not-yet-sent pool swims (used when auto-send is on). The steps are made for a pool.
     func scheduleUpcoming(_ workouts: [Workout], hour: Int, now: Date = .now) async {
         let start = Calendar.current.startOfDay(for: now)
         let end = Calendar.current.date(byAdding: .day, value: 7, to: start) ?? now
-        let due = workouts.filter { !$0.isCompleted && $0.scheduledDate >= start && $0.scheduledDate < end && !isSent($0) }
+        let due = workouts.filter { !$0.isCompleted && $0.scheduledDate >= start && $0.scheduledDate < end && !isSent($0) && !$0.isOpenWater }
         guard !due.isEmpty, isSupported else { return }
         let existing = await WorkoutScheduler.shared.scheduledWorkouts.count
         for w in due.prefix(max(WorkoutScheduler.maxAllowedScheduledWorkoutCount - existing, 0)) {
@@ -207,6 +213,25 @@ struct WatchSendSection: View {
 }
 
 extension WatchScheduler {
+    /// Removes earlier copies of a workout this app scheduled for that day, so sending again replaces it.
+    private func removeCopies(named name: String, on date: Date) async {
+        let cal = Calendar.current
+        for item in await WorkoutScheduler.shared.scheduledWorkouts {
+            guard case .custom(let custom) = item.plan.workout, custom.displayName == name,
+                  let day = cal.date(from: item.date), cal.isDate(day, inSameDayAs: date) else { continue }
+            await WorkoutScheduler.shared.remove(item.plan, at: item.date)
+        }
+    }
+
+    /// After a swim moved to another day: takes the old day's copy off the Watch and sends it for the new day.
+    /// Swims that were never sent stay unsent.
+    func follow(_ moves: [(workout: Workout, from: Date)], hour: Int) async {
+        let onWatch = moves.filter { sent[$0.workout.id.uuidString] == CoachPromptBuilder.iso($0.from) }
+        guard !onWatch.isEmpty, isSupported else { return }
+        for m in onWatch { await removeCopies(named: WatchWorkoutSpec.from(title: m.workout.title, sets: m.workout.sets).name, on: m.from) }
+        for m in onWatch { await schedule(m.workout, hour: hour) }
+    }
+
     /// Removes workouts this app scheduled on the Watch for days before `date` (e.g. before the training start).
     func removeScheduled(before date: Date) async {
         guard isSupported else { return }
