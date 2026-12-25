@@ -86,6 +86,19 @@ final class CoachNetworkTests: XCTestCase {
         XCTAssertEqual(MockAPI.requests.first?["model"] as? String, AthleteProfile.defaultModel)
     }
 
+    func testAnExtraSwimIsProposedAsAnAddition() async throws {
+        let extra: [String: Any] = ["add_to_plan": true,
+                                    "workouts": [["title": "Easy extra", "date": "2099-01-05", "focus": "Technique", "effort_level": "4/10",
+                                                  "sets": [["type": "Main", "reps": 4, "distance": 100, "rest": 30, "instructions": "x"]]]]]
+        MockAPI.responses = [
+            (200, ["stop_reason": "tool_use", "content": [toolUse("update_workouts", extra)]]),
+            (200, ["stop_reason": "tool_use", "content": [toolUse("reply", ["headline": "Added"], id: "t2")]])
+        ]
+        _ = try await send()
+        XCTAssertTrue(service.proposalAddsOnly)
+        XCTAssertEqual(service.lastProposal?.addsOnly, true)
+    }
+
     func testWorkoutsThenReply() async throws {
         let workouts: [String: Any] = ["workouts": [["title": "Tech", "date": "2099-01-05", "focus": "Technique", "effort_level": "5/10",
                                                       "sets": [["type": "Main", "reps": 4, "distance": 100, "rest": 30, "instructions": "x"]]]]]
@@ -97,6 +110,7 @@ final class CoachNetworkTests: XCTestCase {
         XCTAssertEqual(CoachReply.decode(out)?.headline, "Here's your week")
         XCTAssertEqual(service.proposedWorkouts.count, 1)
         XCTAssertEqual(service.proposedWorkouts.first?.totalDistance, 400)
+        XCTAssertFalse(service.proposalAddsOnly, "a plan replaces the open swims unless it says otherwise")
         // The second request must answer the first tool call.
         let second = MockAPI.requests[1]["messages"] as! [[String: Any]]
         let results = second.last!["content"] as! [[String: Any]]

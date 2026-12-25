@@ -206,6 +206,36 @@ final class CoachConversationTests: XCTestCase {
         titles = ((try? ctx.fetch(FetchDescriptor<Workout>())) ?? []).map(\.title)
         XCTAssertEqual(titles, ["Old"])
     }
+
+    func testAnExtraSwimKeepsThePlannedOnes() throws {
+        let ctx = container.mainContext
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: .now))!
+        func make(_ title: String, _ focus: String) -> Workout {
+            Workout(scheduledDate: tomorrow, title: title, totalDistance: 600, focus: focus, effortLevel: "4/10",
+                    sets: [WorkoutSet(type: "Main", reps: 1, distance: 600, rest: 0, instructions: "")])
+        }
+        let long = make("Longer swim", "Long swim")
+        ctx.insert(long)
+        let answer = ChatMessage(content: "x", isUser: false)
+        answer.kind = .answer
+        answer.proposalJSON = CoachProposal(workouts: [make("Easy extra", "Technique")], addsOnly: true).encoded
+        ctx.insert(answer)
+        try ctx.save()
+        func titles() -> [String] { ((try? ctx.fetch(FetchDescriptor<Workout>())) ?? []).map(\.title).sorted() }
+        let c = makeConversation()
+        c.apply(proposalOn: answer)
+        XCTAssertEqual(titles(), ["Easy extra", "Longer swim"])
+        c.undo(proposalOn: answer)
+        XCTAssertEqual(titles(), ["Longer swim"])
+        XCTAssertEqual(try ctx.fetch(FetchDescriptor<Workout>()).first?.id, long.id, "the planned swim was never touched")
+    }
+
+    func testProposalsSavedBeforeExtraSwimsStillReplace() throws {
+        let p = try XCTUnwrap(CoachProposal.decode(#"{"drafts":[],"replaced":[],"insertedIds":[]}"#))
+        XCTAssertNil(p.addsOnly)
+        let open = Workout(scheduledDate: .now, title: "Open", totalDistance: 600, focus: "Technique", effortLevel: "4/10", sets: [])
+        XCTAssertEqual(p.replacedOnApply([open]).count, 1)
+    }
 }
 
 final class FastRebuildTests: XCTestCase {

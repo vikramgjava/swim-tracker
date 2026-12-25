@@ -217,6 +217,7 @@ enum CoachPromptBuilder {
 
         TOOLS
         - update_workouts: schedule the coming workouts as whole weeks (Sunday to Saturday), starting from the usual swim days, with one long swim (focus "Long swim") in every week. The app adds up distances from the sets, so you do not need to send totals.
+        - Extra swim: when the athlete asks for one more swim, call update_workouts with add_to_plan true and send ONLY the extra swim; every planned swim stays. Use the day they name, else a free day left this week. Make it an easy technique or steady swim, never a second long swim, shorter than the week's longer swim, and extra short and easy the day before or after it. It is optional. Leave add_to_plan out only when re-planning, because that replaces every not-yet-done swim.
         - set_endurance_targets: weekly longest-continuous-swim targets. Week numbers are 0-based from the season start (\(iso(p.seasonStart))); this week is week \(weekNumber).
         - update_season_plan: change phase dates or milestones when the plan needs to move.
         - save_coach_note: remember something important (injury, preference, what felt hard, schedule constraint).

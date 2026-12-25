@@ -380,7 +380,7 @@ final class CoachConversation {
     func apply(proposalOn answer: ChatMessage) {
         guard let ctx = container?.mainContext, var proposal = CoachProposal.decode(answer.proposalJSON), proposal.appliedAt == nil else { return }
         let all = (try? ctx.fetch(FetchDescriptor<Workout>())) ?? []
-        let replaced = all.filter { WeekPlanner.isReplacedByNewPlan($0) }
+        let replaced = proposal.replacedOnApply(all)
         proposal.replaced = replaced.map(CoachProposal.Draft.init)
         replaced.forEach(ctx.delete)
         var inserted: [UUID] = []
@@ -457,8 +457,18 @@ struct CoachProposal: Codable {
     var replaced: [Draft] = []
     var insertedIds: [UUID] = []
     var appliedAt: Date?
+    /// Extra swims: applying keeps the open ones. Nil on proposals saved before this existed.
+    var addsOnly: Bool?
 
-    init(workouts: [Workout]) { drafts = workouts.map(Draft.init) }
+    init(workouts: [Workout], addsOnly: Bool = false) {
+        drafts = workouts.map(Draft.init)
+        self.addsOnly = addsOnly
+    }
+
+    /// The open swims that applying this takes the place of.
+    func replacedOnApply(_ all: [Workout]) -> [Workout] {
+        addsOnly == true ? [] : all.filter { WeekPlanner.isReplacedByNewPlan($0) }
+    }
 
     var encoded: String? { (try? JSONEncoder().encode(self)).flatMap { String(data: $0, encoding: .utf8) } }
     static func decode(_ s: String?) -> CoachProposal? { s.flatMap { $0.data(using: .utf8) }.flatMap { try? JSONDecoder().decode(Self.self, from: $0) } }

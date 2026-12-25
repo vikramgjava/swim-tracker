@@ -70,6 +70,8 @@ final class AnthropicService {
     var errorMessage: String?
     var workoutsUpdated = false
     var proposedWorkouts: [Workout] = []
+    /// True when the proposed workouts are extra swims: accepting them keeps the open ones.
+    private(set) var proposalAddsOnly = false
     var pendingEnduranceTargets: [EnduranceTarget] = []
     /// Short descriptions of changes the coach made directly (plan edits, saved notes), shown in chat.
     var lastActions: [String] = []
@@ -115,10 +117,11 @@ final class AnthropicService {
 
     static let workoutTool: [String: Any] = [
         "name": "update_workouts",
-        "description": "Propose the athlete's next workouts. The athlete reviews and accepts them, then they appear in the Upcoming tab and replace any not-yet-done workouts. The athlete swims on any day they like, so dates are suggestions: plan whole weeks (Sunday to Saturday), start from the usual swim days, and give every week exactly one long swim with focus \"Long swim\".",
+        "description": "Propose the athlete's next workouts. The athlete reviews and accepts them, then they appear in the Upcoming tab and replace any not-yet-done workouts. The athlete swims on any day they like, so dates are suggestions: plan whole weeks (Sunday to Saturday), start from the usual swim days, and give every week exactly one long swim with focus \"Long swim\". To add an extra swim and leave the planned ones alone, set add_to_plan to true and send only the extra swim.",
         "input_schema": [
             "type": "object",
             "properties": [
+                "add_to_plan": ["type": "boolean", "description": "true: only add these workouts and keep every planned one. false or left out: these workouts replace all not-yet-done ones"],
                 "workouts": [
                     "type": "array",
                     "items": [
@@ -426,7 +429,7 @@ final class AnthropicService {
                 switch name {
                 case "update_workouts":
                     result = processWorkoutTool(input: input)
-                    if !proposedWorkouts.isEmpty { run.proposal = CoachProposal(workouts: proposedWorkouts) }
+                    if !proposedWorkouts.isEmpty { run.proposal = CoachProposal(workouts: proposedWorkouts, addsOnly: proposalAddsOnly) }
                 case "set_endurance_targets":
                     result = processEnduranceTargetTool(input: input)
                     try? savePendingEnduranceTargets(modelContext: modelContext)
@@ -669,8 +672,9 @@ final class AnthropicService {
         let parsed = Self.parseWorkouts(input: input)
         guard !parsed.isEmpty else { return "Error: no valid workouts found in the input." }
         proposedWorkouts = parsed
+        proposalAddsOnly = input["add_to_plan"] as? Bool ?? false
         let summary = parsed.map { "\(CoachPromptBuilder.iso($0.scheduledDate)) \($0.title) \($0.totalDistance) yd" }
-        return "Proposed \(parsed.count) workouts for the athlete to review: " + summary.joined(separator: "; ")
+        return "Proposed \(parsed.count) workouts for the athlete to review (\(proposalAddsOnly ? "added to the plan, which stays as it is" : "replacing every not-yet-done workout")): " + summary.joined(separator: "; ")
     }
 
     private func processEnduranceTargetTool(input: [String: Any]) -> String {
@@ -885,7 +889,7 @@ final class AnthropicService {
         // Replace only not-yet-done workouts from this week on; missed ones from earlier weeks stay for planned-vs-done history.
         let weekStart = SeasonCalendar.weekStart(for: .now)
         let fetchDescriptor = FetchDescriptor<Workout>(predicate: #Predicate { !$0.isCompleted && $0.scheduledDate >= weekStart })
-        for workout in try modelContext.fetch(fetchDescriptor) where WeekPlanner.isReplacedByNewPlan(workout) {
+        for workout in try modelContext.fetch(fetchDescriptor) where !proposalAddsOnly && WeekPlanner.isReplacedByNewPlan(workout) {
             modelContext.delete(workout)
         }
         for workout in proposedWorkouts {

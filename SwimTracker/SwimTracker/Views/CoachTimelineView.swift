@@ -482,9 +482,10 @@ struct ProposalCard: View {
     var body: some View {
         if let p = CoachProposal.decode(message.proposalJSON) {
             let cal = Calendar.current
-            let before = p.appliedAt != nil ? p.replaced : workouts.filter { WeekPlanner.isReplacedByNewPlan($0) }.map(CoachProposal.Draft.init)
+            let before = p.appliedAt != nil ? p.replaced : p.replacedOnApply(workouts).map(CoachProposal.Draft.init)
             VStack(alignment: .leading, spacing: 8) {
-                Label(p.appliedAt == nil ? "Proposed plan" : "Plan updated", systemImage: "calendar.badge.clock")
+                Label(p.addsOnly == true ? (p.appliedAt == nil ? "Extra swim, the rest of your plan stays" : "Added to your plan") : (p.appliedAt == nil ? "Proposed plan" : "Plan updated"),
+                      systemImage: p.addsOnly == true ? "calendar.badge.plus" : "calendar.badge.clock")
                     .font(.subheadline.weight(.semibold))
                 ForEach(Array(p.drafts.enumerated()), id: \.offset) { _, d in
                     let old = before.first { cal.isDate($0.date, inSameDayAs: d.date) }
