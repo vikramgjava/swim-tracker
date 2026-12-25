@@ -78,7 +78,8 @@ final class SeasonEdgeCaseTests: XCTestCase {
         p.swimDaysPerWeek = 2
         p.preferredSwimDays = [3, 7]
         let r = simulate(profile: p)
-        XCTAssertTrue(r.allSatisfy { $0.swims == 2 })
+        XCTAssertTrue(r.dropLast(WeekPlanner.finalStretchWeeks).allSatisfy { $0.swims == 2 })
+        XCTAssertTrue(r.suffix(WeekPlanner.finalStretchWeeks).allSatisfy { $0.swims == 3 }, "three a week for the final 12 weeks")
         XCTAssertTrue(r.dropFirst().allSatisfy { $0.longYards > 0 })
     }
 

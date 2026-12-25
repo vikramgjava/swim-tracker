@@ -3,14 +3,15 @@ import SwiftData
 
 // MARK: - Week strip
 
-/// Seven days of the current week: swims done, today, upcoming, missed, plus strength days.
+/// Seven days of the current week: swims done and suggested days for the rest, plus usual strength days.
+/// A suggested day that passes isn't a miss; the swim stays open for the rest of the week.
 struct WeekStrip: View {
     let workouts: [Workout]
     let sessions: [SwimSession]
     let profile: AthleteProfile
     var today: Date = .now
 
-    enum DayState { case done, today, upcoming, missed, rest }
+    enum DayState { case done, today, upcoming, rest }
 
     struct Day: Identifiable {
         let id: Date
@@ -28,12 +29,12 @@ struct WeekStrip: View {
             guard let day = cal.date(byAdding: .day, value: i, to: start) else { return nil }
             let weekday = cal.component(.weekday, from: day)
             let swam = sessions.contains { cal.isDate($0.date, inSameDayAs: day) }
-            let planned = workouts.first { cal.isDate($0.scheduledDate, inSameDayAs: day) }
+            let done = workouts.contains { $0.isCompleted && cal.isDate($0.displayDate, inSameDayAs: day) }
+            let planned = day >= todayStart && workouts.contains { !$0.isCompleted && cal.isDate($0.scheduledDate, inSameDayAs: day) }
             let state: DayState
-            if swam || planned?.isCompleted == true { state = .done }
-            else if planned != nil && day < todayStart { state = .missed }
-            else if planned != nil && cal.isDate(day, inSameDayAs: today) { state = .today }
-            else if planned != nil { state = .upcoming }
+            if swam || done { state = .done }
+            else if planned && cal.isDate(day, inSameDayAs: today) { state = .today }
+            else if planned { state = .upcoming }
             else { state = .rest }
             return Day(id: day, state: state, isStrength: profile.strengthDays.contains(weekday),
                        isToday: cal.isDate(day, inSameDayAs: today),
@@ -76,7 +77,6 @@ struct WeekStrip: View {
         case .done: return .green
         case .today: return Color.accentColor.opacity(0.18)
         case .upcoming: return Color(.tertiarySystemFill)
-        case .missed: return Color.orange.opacity(0.18)
         case .rest: return .clear
         }
     }
@@ -85,7 +85,6 @@ struct WeekStrip: View {
         switch s {
         case .done: return "checkmark"
         case .today, .upcoming: return "figure.pool.swim"
-        case .missed: return "xmark"
         case .rest: return "minus"
         }
     }
@@ -95,7 +94,6 @@ struct WeekStrip: View {
         case .done: return .white
         case .today: return Color.accentColor
         case .upcoming: return .secondary
-        case .missed: return .orange
         case .rest: return Color.secondary.opacity(0.4)
         }
     }
@@ -105,12 +103,48 @@ struct WeekStrip: View {
         let state: String
         switch d.state {
         case .done: state = "swim done"
-        case .today: state = "swim planned today"
-        case .upcoming: state = "swim planned"
-        case .missed: state = "planned swim missed"
+        case .today: state = "swim suggested today"
+        case .upcoming: state = "swim suggested"
         case .rest: state = "no swim"
         }
-        return "\(day): \(state)\(d.isStrength ? ", strength day" : "")"
+        return "\(day): \(state)\(d.isStrength ? ", usual strength day" : "")"
+    }
+}
+
+// MARK: - Move to another day
+
+/// Days left this week for a swim. Picking a day with another open swim trades the two.
+struct MoveDayMenu<MenuLabel: View>: View {
+    let workout: Workout
+    @ViewBuilder var label: () -> MenuLabel
+
+    var body: some View {
+        Menu {
+            MoveDayButtons(workout: workout)
+        } label: {
+            label()
+        }
+    }
+}
+
+struct MoveDayButtons: View {
+    @Environment(\.modelContext) private var modelContext
+    @Query(filter: #Predicate<Workout> { !$0.isCompleted }) private var open: [Workout]
+    let workout: Workout
+
+    var body: some View {
+        let cal = Calendar.current
+        ForEach(WeekPlanner.daysLeft(), id: \.self) { day in
+            if !cal.isDate(day, inSameDayAs: workout.scheduledDate) {
+                let other = open.first { $0.id != workout.id && cal.isDate($0.scheduledDate, inSameDayAs: day) }
+                Button {
+                    PlanActions.move(workout, to: day, in: modelContext)
+                } label: {
+                    Text(cal.isDateInToday(day) ? "Today" : day.formatted(.dateTime.weekday(.wide)))
+                    if let other { Text(other.title) }
+                }
+            }
+        }
     }
 }
 
@@ -118,15 +152,24 @@ struct WeekStrip: View {
 
 struct WorkoutRow: View {
     let workout: Workout
+    /// The week can be kept without it.
+    var isOptional = false
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(spacing: 2) {
-                Text(workout.scheduledDate.formatted(.dateTime.weekday(.abbreviated)))
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Calendar.current.isDateInToday(workout.scheduledDate) ? Color.accentColor : .secondary)
-                Text(workout.scheduledDate.formatted(.dateTime.day()))
-                    .font(.title3.weight(.bold).monospacedDigit())
+                if WeekPlanner.isStillOpenThisWeek(workout) {
+                    Text("Any")
+                        .font(.caption.weight(.semibold))
+                    Text("day")
+                        .font(.caption.weight(.semibold))
+                } else {
+                    Text(workout.displayDate.formatted(.dateTime.weekday(.abbreviated)))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Calendar.current.isDateInToday(workout.displayDate) ? Color.accentColor : .secondary)
+                    Text(workout.displayDate.formatted(.dateTime.day()))
+                        .font(.title3.weight(.bold).monospacedDigit())
+                }
             }
             .frame(minWidth: 40)
             VStack(alignment: .leading, spacing: 4) {
@@ -142,8 +185,8 @@ struct WorkoutRow: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
-                Text(["\(workout.actualTotalDistance.formatted()) yd", "~\(WorkoutPurpose.estimatedMinutes(workout)) min",
-                      workout.shortVersion != nil ? "25-min option" : nil].compactMap { $0 }.joined(separator: " · "))
+                Text([isOptional ? "Optional" : nil, workout.isLongSwim && !workout.title.lowercased().contains("long swim") ? "Longer swim" : nil, "\(workout.actualTotalDistance.formatted()) yd", "~\(WorkoutPurpose.estimatedMinutes(workout)) min",
+                      workout.shortVersion != nil ? "25\u{2011}min\u{00A0}option" : nil].compactMap { $0 }.joined(separator: " · "))
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.secondary)
             }
@@ -188,7 +231,7 @@ struct WorkoutDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(workout.scheduledDate.formatted(.dateTime.weekday(.wide).month().day()))
+                    Text(WeekPlanner.isStillOpenThisWeek(workout) ? "Any day this week" : workout.displayDate.formatted(.dateTime.weekday(.wide).month().day()))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                     Text(workout.title)
@@ -226,8 +269,21 @@ struct WorkoutDetailView: View {
                     infoCard(title: "Coach notes", systemImage: "text.bubble", text: notes, tint: .accentColor)
                 }
 
+                if !workout.isCompleted, isThisWeek {
+                    MoveDayMenu(workout: workout) {
+                        Label("Swim It Another Day", systemImage: "calendar")
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.bordered)
+                }
+
                 if !workout.isCompleted {
-                    WatchSendSection(workout: workout)
+                    if workout.isOpenWater {
+                        infoCard(title: "Apple Watch", systemImage: "applewatch",
+                                 text: "Start Open Water Swim in the Watch's Workout app. The swim comes back through Apple Health and ticks this off.", tint: .accentColor)
+                    } else {
+                        WatchSendSection(workout: workout)
+                    }
                 }
 
                 if !workout.isCompleted {
@@ -298,6 +354,8 @@ struct WorkoutDetailView: View {
             Text(saveError ?? "")
         }
     }
+
+    private var isThisWeek: Bool { SeasonCalendar.weekStart(for: workout.scheduledDate) == SeasonCalendar.weekStart(for: .now) }
 
     private func infoCard(title: String, systemImage: String, text: String, tint: Color) -> some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -370,6 +428,7 @@ struct SetBlock: View {
 
 struct NextSwimCard: View {
     let workout: Workout?
+    var isOptional = false
     var onMakePlan: () -> Void
 
     var body: some View {
@@ -382,7 +441,7 @@ struct NextSwimCard: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(alignment: .firstTextBaseline) {
-                            Text(dayLabel(w.scheduledDate))
+                            Text((WeekPlanner.isStillOpenThisWeek(w) ? "Any day this week" : dayLabel(w.scheduledDate)) + (isOptional ? " · Optional" : ""))
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(Color.accentColor)
                             Spacer()

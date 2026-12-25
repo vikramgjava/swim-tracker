@@ -56,6 +56,7 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
         var title: String
         var distance: Int
         var hasShortVersion: Bool
+        var isOptional = false
     }
 
     /// Replaces all workout reminders and the weekly check-in to match the profile.
@@ -82,10 +83,10 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
                 comps.minute = 0
                 guard let fire = calendar.date(from: comps), fire > now else { continue }
                 let content = UNMutableNotificationContent()
-                content.title = "Swim today: \(w.title)"
+                content.title = "\(w.isOptional ? "Optional swim today?" : "Swim today?") \(w.title)"
                 content.body = w.hasShortVersion
-                    ? "\(w.distance) yd planned. Short on time? There's a 25-minute version."
-                    : "\(w.distance) yd planned."
+                    ? "\(w.distance) yd planned. Short on time? There's a 25-minute version. Another day this week works too."
+                    : "\(w.distance) yd planned. Another day this week works too."
                 content.sound = .default
                 content.userInfo = ["tab": AppTab.upcoming.rawValue]
                 let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)

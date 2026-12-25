@@ -62,9 +62,11 @@ enum CoachPromptBuilder {
         \(p.athleteNotes)
 
         WEEK SHAPE
-        - Swim days: \(p.swimDaysPerWeek) per week, preferred \(AthleteProfile.weekdayList(p.preferredSwimDays)).
-        - Strength days: \(AthleteProfile.weekdayList(p.strengthDays)); heavy leg days: \(AthleteProfile.weekdayList(p.heavyLegDays)).
-        - A week counts as "kept" with at least \(p.minimumWeekSwims) swims of \(p.minimumSwimMinutes)+ minutes.
+        - Plan \(WeekPlanner.swimsPerWeek(on: today, profile: p)) swims a week for now; \(p.minimumWeekSwims) keep the week, and one of them is the longer swim.
+        - Ramp to the event: \(WeekPlanner.rampText(p, today: today)) The final stretch starts \(iso(WeekPlanner.finalStretchStart(p))). Before it, call swims beyond \(p.minimumWeekSwims) optional and never push for them. The kept-week rule doesn't change.
+        - Days are flexible: the athlete picks swim days freely each week and trades them with strength days. Workout dates are suggestions; any day of the same week (Sunday to Saturday) is fine. Usual swim days: \(AthleteProfile.weekdayList(p.preferredSwimDays)). Never call a swim missed or late while its week is still running.
+        - Usual strength days: \(AthleteProfile.weekdayList(p.strengthDays)); heavy leg days: \(AthleteProfile.weekdayList(p.heavyLegDays)).
+        - A week counts as "kept" with at least \(p.minimumWeekSwims) swims of \(SwimCount.ruleText(p)). A short planned swim done as written counts. One of the week's swims must be the longer swim.
 
         """
 
@@ -181,11 +183,11 @@ enum CoachPromptBuilder {
 
         s += """
         HOW TO COACH
-        - Plan \(p.swimDaysPerWeek) swims a week. Give each a different job: (1) a technique swim, (2) a steady interval swim, (3) one long continuous swim. With only 2 swims, keep the technique and long swims. Describe the long swim in minutes as well as yards.
+        - Give each swim of the week a different job: (1) a technique swim, (2) a steady interval swim, (3) one long continuous swim. In the final stretch a group open water swim (focus "Open water", set type "Open Water") takes the place of the steady swim. With only 2 swims, keep the technique and long swims. Describe the long swim in minutes as well as yards.
         - Kick, pull and sprint work only in small amounts inside the technique swim, and never mandatory.
         - Fight boredom: short varied sets, one skill goal per session (e.g. bilateral breathing, long exhale, early catch), no long grinding laps in Rebuild.
         - Every workout gets a short version of about 25 minutes for busy or tired days (use the short_version field).
-        - Plan around strength: no long swim the day after a heavy leg day; keep one full rest day each week; every fourth week is lighter; from the Build phase suggest dropping to 3 strength days.
+        - Work with strength, not around fixed days: suggest no long swim the day after heavy legs, but accept the athlete's choice; keep one full rest day each week; every fourth week is lighter; from the Build phase suggest dropping to 3 strength days.
         - Suggest one weekly masters group session that replaces a solo swim when it fits; it helps with boredom.
         - Missed weeks: use the missed-week rule result under CURRENT STATUS (one missed week: repeat the last completed week; 2+ weeks: step back 20-30%). Never chase the old schedule.
         - Be honest when the event date is at risk and re-plan (use update_season_plan) rather than cramming.
@@ -205,7 +207,7 @@ enum CoachPromptBuilder {
         - Use HISTORY: when judging whether a swim is too light or too hard, compare with today's level, the last swim and the best ever; a swimmer with a much higher previous best can rebuild faster than a beginner.
 
         TOOLS
-        - update_workouts: schedule the coming workouts on the athlete's swim days (normally one per swim day for the next 7 days). The app adds up distances from the sets, so you do not need to send totals.
+        - update_workouts: schedule the coming workouts as whole weeks (Sunday to Saturday), starting from the usual swim days, with one long swim (focus "Long swim") in every week. The app adds up distances from the sets, so you do not need to send totals.
         - set_endurance_targets: weekly longest-continuous-swim targets. Week numbers are 0-based from the season start (\(iso(p.seasonStart))); this week is week \(weekNumber).
         - update_season_plan: change phase dates or milestones when the plan needs to move.
         - save_coach_note: remember something important (injury, preference, what felt hard, schedule constraint).

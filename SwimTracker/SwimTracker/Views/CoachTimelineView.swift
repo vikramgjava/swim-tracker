@@ -86,7 +86,7 @@ struct CoachTimelineView: View {
 
     var body: some View {
         NavigationStack {
-            let snapshot = ProgressSnapshot.make(sessions: sessions.map(SessionPoint.init), workouts: allWorkouts.map(WorkoutPoint.init),
+            let snapshot = ProgressSnapshot.make(sessions: SessionPoint.points(sessions, workouts: allWorkouts), workouts: allWorkouts.map(WorkoutPoint.init),
                                                  profile: profile, phases: phases.map(\.snapshot))
             ScrollViewReader { proxy in
                 ScrollView {
@@ -246,7 +246,7 @@ struct CoachTimelineView: View {
                         Image(systemName: "figure.pool.swim").foregroundStyle(Color.accentColor)
                         VStack(alignment: .leading, spacing: 1) {
                             Text("Next: \(next.title)").font(.subheadline.weight(.semibold)).lineLimit(1)
-                            Text("\(CoachTimeline.dayTitle(next.scheduledDate)) · \(next.actualTotalDistance.formatted()) yd")
+                            Text("\(WeekPlanner.isStillOpenThisWeek(next) ? "Any day this week" : CoachTimeline.dayTitle(next.scheduledDate)) · \(next.actualTotalDistance.formatted()) yd")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
@@ -482,7 +482,7 @@ struct ProposalCard: View {
     var body: some View {
         if let p = CoachProposal.decode(message.proposalJSON) {
             let cal = Calendar.current
-            let before = p.appliedAt != nil ? p.replaced : workouts.filter { !$0.isCompleted && $0.scheduledDate >= cal.startOfDay(for: .now) }.map(CoachProposal.Draft.init)
+            let before = p.appliedAt != nil ? p.replaced : workouts.filter { WeekPlanner.isReplacedByNewPlan($0) }.map(CoachProposal.Draft.init)
             VStack(alignment: .leading, spacing: 8) {
                 Label(p.appliedAt == nil ? "Proposed plan" : "Plan updated", systemImage: "calendar.badge.clock")
                     .font(.subheadline.weight(.semibold))

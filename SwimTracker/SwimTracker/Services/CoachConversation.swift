@@ -379,9 +379,8 @@ final class CoachConversation {
     /// Applies the proposal stored on an answer: replaces future undone workouts, remembering them for Undo.
     func apply(proposalOn answer: ChatMessage) {
         guard let ctx = container?.mainContext, var proposal = CoachProposal.decode(answer.proposalJSON), proposal.appliedAt == nil else { return }
-        let today = Calendar.current.startOfDay(for: .now)
         let all = (try? ctx.fetch(FetchDescriptor<Workout>())) ?? []
-        let replaced = all.filter { !$0.isCompleted && $0.scheduledDate >= today }
+        let replaced = all.filter { WeekPlanner.isReplacedByNewPlan($0) }
         proposal.replaced = replaced.map(CoachProposal.Draft.init)
         replaced.forEach(ctx.delete)
         var inserted: [UUID] = []

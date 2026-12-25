@@ -25,11 +25,7 @@ struct ConsistencyCard: View {
             }
 
             WeekStrip(workouts: weekWorkouts, sessions: weekSessions, profile: profile)
-            HStack {
-                Spacer()
-                Text("\(week?.swims ?? 0) of \(profile.swimDaysPerWeek) swims")
-                    .font(.subheadline.weight(.semibold))
-            }
+            WeekGoals(week: week, profile: profile)
 
             Text(keptMessage)
                 .font(.subheadline)
@@ -58,28 +54,21 @@ struct ConsistencyCard: View {
 
     private var keptMessage: String {
         guard let week else { return "Your season hasn't started yet." }
-        if week.kept { return "Week kept. Anything more is a bonus." }
-        let needed = max(profile.minimumWeekSwims - week.qualifyingSwims, 0)
-        return needed == 1
-            ? "1 more swim of \(profile.minimumSwimMinutes)+ minutes keeps this week."
-            : "\(needed) more swims of \(profile.minimumSwimMinutes)+ minutes keep this week."
-    }
-
-    private var swimDots: some View {
-        let done = week?.swims ?? 0
-        let target = max(profile.swimDaysPerWeek, done)
-        return HStack(spacing: 10) {
-            ForEach(0..<target, id: \.self) { i in
-                Image(systemName: i < done ? "drop.fill" : "drop")
-                    .font(.title2)
-                    .foregroundStyle(i < done ? Color.accentColor : Color.secondary.opacity(0.6))
-            }
-            Spacer()
-            Text("\(done) of \(profile.swimDaysPerWeek) swims")
-                .font(.subheadline.weight(.semibold))
+        if week.kept {
+            let planned = WeekPlanner.swimsPerWeek(on: .now, profile: profile)
+            return WeekPlanner.isFinalStretch(.now, profile: profile) && week.qualifyingSwims < planned
+                ? "Week kept. This close to the event, aim for \(planned) swims."
+                : "Week kept. Anything more is a bonus."
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(done) of \(profile.swimDaysPerWeek) swims this week")
+        let needed = max(profile.minimumWeekSwims - week.qualifyingSwims, 0)
+        if week.longSwimDone == false {
+            return needed <= 1
+                ? "The longer swim keeps this week. Do it on any day."
+                : "\(needed) more swims on any days keep this week, one of them the longer swim."
+        }
+        return needed == 1
+            ? "1 more planned swim, or any swim of \(profile.minimumSwimMinutes)+ minutes, keeps this week. Any day works."
+            : "\(needed) more planned swims, or any swims of \(profile.minimumSwimMinutes)+ minutes, keep this week. Any days work."
     }
 
     private func stat(title: String, value: String, unit: String, systemImage: String, tint: Color) -> some View {
@@ -139,5 +128,48 @@ struct ConsistencyCard: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+
+/// The two things that make a week: enough swims, on any days, and one longer one.
+struct WeekGoals: View {
+    let week: WeekRecord?
+    let profile: AthleteProfile
+    var today: Date = .now
+
+    var body: some View {
+        let swims = week?.qualifyingSwims ?? 0
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 16) { goals(swims) }
+            VStack(alignment: .leading, spacing: 6) { goals(swims) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private func goals(_ swims: Int) -> some View {
+        let finalStretch = WeekPlanner.isFinalStretch(today, profile: profile)
+        let target = finalStretch ? WeekPlanner.swimsPerWeek(on: today, profile: profile) : profile.minimumWeekSwims
+        goal("\(swims) of \(target)\(finalStretch ? "" : "+") swims", done: swims >= target)
+        if let long = week?.longSwimDone {
+            goal(long ? "Longer swim done" : "Longer swim to do", done: long)
+        }
+        if finalStretch {
+            let done = (week?.openWaterSwims ?? 0) > 0
+            goal(done ? "Open water done" : "Open water to do", done: done)
+        }
+    }
+
+    private func goal(_ text: String, done: Bool) -> some View {
+        // Not a Label: a List lays labels out wider than ViewThatFits measures them, and three goals then wrap.
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                .foregroundStyle(done ? .green : .secondary)
+            Text(text)
+        }
+        .font(.subheadline.weight(.semibold))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(text)
+        .accessibilityValue(done ? "done" : "not yet")
     }
 }

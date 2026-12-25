@@ -35,7 +35,7 @@ enum CoachAdjustment: String, CaseIterable, Identifiable {
         case .missedSwim: return "No catching up or doubling up. If you missed this week's long swim, it takes the place of your next swim."
         case .shortOnTime: return "Your next swim becomes its 25-minute version: same skill, shorter main set."
         case .tiredOrSore: return "Your next swim becomes an easy technique swim with about 40% less main set and longer rests."
-        case .travelling: return "Swims in the next 3 days are skipped. Two swims of 20+ minutes later in the week still keep the week."
+        case .travelling: return "Swims in the next 3 days are skipped. Two planned swims, or any swims of 20+ minutes, later in the week still keep the week if one is the longer swim."
         case .tooEasy: return "Main sets for the next 7 days grow by about 10%."
         case .tooHard: return "Main sets for the next 7 days shrink by about 15% with 10 s more rest."
         }
@@ -74,7 +74,7 @@ enum CoachAdjuster {
         func round(_ x: Double) -> Int { max(Int((x / Double(pool)).rounded()) * pool, pool) }
         func scaleMain(_ d: inout WorkoutDraft, _ factor: Double, extraRest: Int = 0) {
             d.sets = d.sets.map { s in
-                guard s.type == "Main" || s.type == "Drill" else { return s }
+                guard s.type == "Main" || s.type == "Drill" || s.type == "Open Water" else { return s }
                 var n = s
                 if s.reps > 1 {
                     let scaled = Double(s.reps) * factor

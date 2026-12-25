@@ -21,13 +21,12 @@ struct CoachHomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 12) {
-                    let snapshot = ProgressSnapshot.make(sessions: sessions.map(SessionPoint.init), workouts: allWorkouts.map(WorkoutPoint.init),
+                    let snapshot = ProgressSnapshot.make(sessions: SessionPoint.points(sessions, workouts: allWorkouts), workouts: allWorkouts.map(WorkoutPoint.init),
                                                          profile: profile, phases: phases.map(\.snapshot))
-                    let today = Calendar.current.startOfDay(for: .now)
-                    let next = allWorkouts.first { !$0.isCompleted && $0.scheduledDate >= today }
+                    let next = WeekPlanner.next(in: allWorkouts)
 
                     verdictCard(snapshot)
-                    NextSwimCard(workout: next) {
+                    NextSwimCard(workout: next, isOptional: next.map { WeekPlanner.optionalSwims(in: allWorkouts, currentWeek: snapshot.metrics.currentWeek, profile: profile).contains($0.id) } ?? false) {
                         try? PlanActions.generateWeek(in: modelContext, sessions: Array(sessions), workouts: allWorkouts, phases: phases)
                     }
                     focusCard(next: next, snapshot: snapshot)
@@ -81,7 +80,7 @@ struct CoachHomeView: View {
         }, weeks: snap.metrics.seasonWeeks)
         let nextWeekStart = Calendar.current.date(byAdding: .day, value: 7, to: SeasonCalendar.weekStart(for: .now)) ?? .now
         let nextWeekEnd = Calendar.current.date(byAdding: .day, value: 7, to: nextWeekStart) ?? nextWeekStart
-        let thisWeekLeft = allWorkouts.filter { !$0.isCompleted && $0.scheduledDate >= Calendar.current.startOfDay(for: .now) && $0.scheduledDate < nextWeekStart }.count
+        let thisWeekLeft = allWorkouts.filter { !$0.isCompleted && $0.scheduledDate >= SeasonCalendar.weekStart(for: .now) && $0.scheduledDate < nextWeekStart }.count
         let nextWeek = allWorkouts.filter { $0.scheduledDate >= nextWeekStart && $0.scheduledDate < nextWeekEnd }.count
         let planned = nextWeek > 0 ? nextWeek : thisWeekLeft
         return WeeklyRecap.make(swims: sessions.map(MilestoneSwim.init), weeks: snap.metrics.seasonWeeks, records: records, plannedNextWeek: planned)

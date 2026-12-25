@@ -99,13 +99,13 @@ struct OnboardingView: View {
                 Stepper(value: $store.profile.swimDaysPerWeek, in: 1...7) {
                     LabeledContent("Swims per week", value: "\(store.profile.swimDaysPerWeek)")
                 }
-                WeekdayPicker(title: "Preferred swim days", selection: $store.profile.preferredSwimDays)
+                WeekdayPicker(title: "Usual swim days", selection: $store.profile.preferredSwimDays)
             }
             Section {
-                WeekdayPicker(title: "Strength days", selection: $store.profile.strengthDays)
+                WeekdayPicker(title: "Usual strength days", selection: $store.profile.strengthDays)
                 WeekdayPicker(title: "Heavy leg days", selection: $store.profile.heavyLegDays)
             } footer: {
-                Text("The coach keeps long swims away from the day after heavy legs.")
+                Text("These are only a starting point. Each week you can swim on any days and trade them with strength days.")
             }
             Section {
                 Stepper(value: $store.profile.minimumWeekSwims, in: 1...7) {
@@ -117,7 +117,7 @@ struct OnboardingView: View {
             } header: {
                 Text("Minimum Week")
             } footer: {
-                Text("Busy weeks happen. Hitting this minimum keeps your streak alive.")
+                Text("Busy weeks happen. Hitting this minimum, with one of the swims the longer one, keeps your streak alive. A planned swim counts even when it's shorter.")
             }
         }
     }

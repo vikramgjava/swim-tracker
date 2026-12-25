@@ -33,10 +33,10 @@ struct DashboardView: View {
                 VStack(spacing: 20) {
                     let profile = ProfileStore.shared.profile
                     let phaseSpecs = phases.map(\.snapshot)
-                    let snapshot = ProgressSnapshot.make(sessions: sessions.map(SessionPoint.init), workouts: allWorkouts.map(WorkoutPoint.init),
+                    let snapshot = ProgressSnapshot.make(sessions: SessionPoint.points(sessions, workouts: allWorkouts), workouts: allWorkouts.map(WorkoutPoint.init),
                                                          profile: profile, phases: phaseSpecs)
                     let today = Calendar.current.startOfDay(for: .now)
-                    let nextSwim = allWorkouts.first { !$0.isCompleted && $0.scheduledDate >= today }
+                    let nextSwim = WeekPlanner.next(in: allWorkouts)
                     let weekStart = SeasonCalendar.weekStart(for: .now)
                     let weekEnd = Calendar.current.date(byAdding: .day, value: 7, to: weekStart) ?? weekStart
 
@@ -47,7 +47,7 @@ struct DashboardView: View {
                         if let upcomingTrip { TripCard(trip: upcomingTrip) }
                     } else {
                         // 1. What do I do next?
-                        NextSwimCard(workout: nextSwim) {
+                        NextSwimCard(workout: nextSwim, isOptional: nextSwim.map { WeekPlanner.optionalSwims(in: allWorkouts, currentWeek: snapshot.metrics.currentWeek, profile: profile).contains($0.id) } ?? false) {
                             try? PlanActions.generateWeek(in: modelContext, sessions: Array(sessions), workouts: allWorkouts, phases: phases)
                         }
 

@@ -115,7 +115,7 @@ final class AnthropicService {
 
     static let workoutTool: [String: Any] = [
         "name": "update_workouts",
-        "description": "Propose the athlete's next workouts. The athlete reviews and accepts them, then they appear in the Upcoming tab and replace any not-yet-done workouts. Schedule them on the athlete's swim days, normally one per swim day for the next 7 days.",
+        "description": "Propose the athlete's next workouts. The athlete reviews and accepts them, then they appear in the Upcoming tab and replace any not-yet-done workouts. The athlete swims on any day they like, so dates are suggestions: plan whole weeks (Sunday to Saturday), start from the usual swim days, and give every week exactly one long swim with focus \"Long swim\".",
         "input_schema": [
             "type": "object",
             "properties": [
@@ -882,10 +882,10 @@ final class AnthropicService {
     // MARK: - Accept / decline
 
     func acceptWorkouts(modelContext: ModelContext) throws {
-        // Replace only future, not-yet-done workouts; missed past ones stay for planned-vs-done history.
-        let today = Calendar.current.startOfDay(for: .now)
-        let fetchDescriptor = FetchDescriptor<Workout>(predicate: #Predicate { !$0.isCompleted && $0.scheduledDate >= today })
-        for workout in try modelContext.fetch(fetchDescriptor) {
+        // Replace only not-yet-done workouts from this week on; missed ones from earlier weeks stay for planned-vs-done history.
+        let weekStart = SeasonCalendar.weekStart(for: .now)
+        let fetchDescriptor = FetchDescriptor<Workout>(predicate: #Predicate { !$0.isCompleted && $0.scheduledDate >= weekStart })
+        for workout in try modelContext.fetch(fetchDescriptor) where WeekPlanner.isReplacedByNewPlan(workout) {
             modelContext.delete(workout)
         }
         for workout in proposedWorkouts {

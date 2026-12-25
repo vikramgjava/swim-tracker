@@ -113,12 +113,22 @@ struct ContentView: View {
 
     private func rescheduleNotifications() async {
         let today = Calendar.current.startOfDay(for: .now)
+        let optional = optionalSwims()
         let reminders = openWorkouts.filter { $0.scheduledDate >= today }.map {
             NotificationService.WorkoutReminder(id: $0.id, date: $0.scheduledDate, title: $0.title,
-                                                distance: $0.actualTotalDistance, hasShortVersion: $0.shortVersion != nil)
+                                                distance: $0.actualTotalDistance, hasShortVersion: $0.shortVersion != nil,
+                                                isOptional: optional.contains($0.id))
         }
         await NotificationService.shared.reschedule(workouts: reminders, profile: ProfileStore.shared.profile,
                                                     weeklySummary: currentWeekSummary())
+    }
+
+    private func optionalSwims() -> Set<UUID> {
+        let sessions = (try? modelContext.fetch(FetchDescriptor<SwimSession>())) ?? []
+        let workouts = (try? modelContext.fetch(FetchDescriptor<Workout>())) ?? []
+        let profile = ProfileStore.shared.profile
+        let week = TrainingMetrics.compute(swimSessions: sessions, workouts: workouts, profile: profile).currentWeek
+        return WeekPlanner.optionalSwims(in: workouts, currentWeek: week, profile: profile)
     }
 
     /// Headline for the Sunday notification: how the current week is going (it ends on Saturday).

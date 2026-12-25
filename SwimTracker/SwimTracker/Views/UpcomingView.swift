@@ -22,11 +22,12 @@ struct UpcomingView: View {
 
     @AppStorage("skippedMissedWorkouts") private var skippedRaw = ""
 
-    /// Undone workouts from earlier weeks (last 4 weeks), unless skipped.
-    private var missed: [Workout] {
+    /// Undone workouts from earlier weeks (last 4 weeks), unless skipped. A kept week has nothing missed: what was left was optional.
+    private func missedSwims(keptWeeks: Set<Date>) -> [Workout] {
         let skipped = Set(skippedRaw.split(separator: ",").map(String.init))
         let from = Calendar.current.date(byAdding: .day, value: -28, to: weekStart) ?? weekStart
-        return allWorkouts.filter { !$0.isCompleted && $0.scheduledDate < weekStart && $0.scheduledDate >= from && !skipped.contains($0.id.uuidString) }
+        return allWorkouts.filter { !$0.isCompleted && $0.scheduledDate < weekStart && $0.scheduledDate >= from && !skipped.contains($0.id.uuidString)
+            && !keptWeeks.contains(SeasonCalendar.weekStart(for: $0.scheduledDate)) }
     }
 
     private func skip(_ w: Workout) {
@@ -55,6 +56,9 @@ struct UpcomingView: View {
         NavigationStack {
             List {
                 let today = Calendar.current.startOfDay(for: .now)
+                let metrics = TrainingMetrics.compute(swimSessions: Array(sessions), workouts: allWorkouts, profile: profile)
+                let optional = WeekPlanner.optionalSwims(in: allWorkouts, currentWeek: metrics.currentWeek, profile: profile)
+                let missed = missedSwims(keptWeeks: Set(metrics.seasonWeeks.filter(\.kept).map(\.weekStart)))
                 if !profile.hasStarted() {
                     Section {
                         PreStartCard(profile: profile, firstWeek: [])
@@ -72,6 +76,9 @@ struct UpcomingView: View {
                 Section {
                     WeekStrip(workouts: thisWeek, sessions: Array(sessions.prefix(30)), profile: profile)
                         .padding(.vertical, 6)
+                    if profile.hasStarted() {
+                        WeekGoals(week: metrics.currentWeek, profile: profile)
+                    }
                     if thisWeek.isEmpty && !profile.hasStarted() {
                         Text("Nothing this week: training starts \(profile.trainingStartDate.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())). Week one is under Coming Up.")
                             .font(.subheadline)
@@ -89,16 +96,23 @@ struct UpcomingView: View {
                             NavigationLink {
                                 WorkoutDetailView(workout: workout)
                             } label: {
-                                WorkoutRow(workout: workout)
+                                WorkoutRow(workout: workout, isOptional: optional.contains(workout.id))
+                            }
+                            .swipeActions(edge: .leading) {
+                                if !workout.isCompleted && !Calendar.current.isDateInToday(workout.scheduledDate) {
+                                    Button("Today") { PlanActions.move(workout, to: .now, in: modelContext) }.tint(.blue)
+                                }
+                            }
+                            .contextMenu {
+                                if !workout.isCompleted { MoveDayButtons(workout: workout) }
                             }
                         }
                     }
                 } header: {
                     Text("This Week")
                 } footer: {
-                    Text(thisWeek.contains(where: \.isBuiltIn)
-                         ? "Built-in plan for your \(currentPhaseName) phase. Ask the coach to tailor it; its plan replaces these."
-                         : "Tap a swim for the sets, the skill focus and a 25-minute version.")
+                    Text("Swim these on any days, in any order. The days shown are suggestions: swipe right on a swim to do it today, or touch and hold to pick another day."
+                         + (thisWeek.contains(where: \.isBuiltIn) ? " Built-in plan for your \(currentPhaseName) phase; ask the coach to tailor it." : ""))
                 }
 
                 if !missed.isEmpty {
@@ -131,7 +145,7 @@ struct UpcomingView: View {
                             NavigationLink {
                                 WorkoutDetailView(workout: workout)
                             } label: {
-                                WorkoutRow(workout: workout)
+                                WorkoutRow(workout: workout, isOptional: optional.contains(workout.id))
                             }
                         }
                     }
@@ -155,7 +169,7 @@ struct UpcomingView: View {
                         Label("Rebuild Built-in Plan", systemImage: "arrow.clockwise")
                     }
                 } footer: {
-                    Text("Recalculates the next 7 days from your phase, swim days and recent swims. Coach-made workouts are kept.")
+                    Text("Plans what's left of this week, or next week once this one is done, from your phase and recent swims. Coach-made workouts are kept.")
                 }
 
                 Section {
@@ -166,6 +180,8 @@ struct UpcomingView: View {
                     }
                 } header: {
                     Text("Season Plan")
+                } footer: {
+                    Text(WeekPlanner.rampText(profile))
                 }
 
                 Section {
@@ -214,7 +230,7 @@ struct UpcomingView: View {
                 }
             }
             .sheet(isPresented: $showSettings) { SettingsView() }
-            .confirmationDialog("Rebuild the built-in plan for the next 7 days?", isPresented: $confirmRebuild, titleVisibility: .visible) {
+            .confirmationDialog("Rebuild the built-in plan?", isPresented: $confirmRebuild, titleVisibility: .visible) {
                 Button("Rebuild") { makePlan() }
             }
             .alert("Couldn't Save", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
@@ -245,7 +261,7 @@ enum PlanActions {
     static func generateWeek(in context: ModelContext, sessions: [SwimSession], workouts: [Workout], phases: [SeasonPhase]) throws {
         let profile = ProfileStore.shared.profile
         let specs = phases.map(\.snapshot)
-        let snapshot = ProgressSnapshot.make(sessions: sessions.map(SessionPoint.init), workouts: workouts.map(WorkoutPoint.init),
+        let snapshot = ProgressSnapshot.make(sessions: SessionPoint.points(sessions, workouts: workouts), workouts: workouts.map(WorkoutPoint.init),
                                              profile: profile, phases: specs)
         try WeekPlanner.generate(in: context, profile: profile, phases: specs, metrics: snapshot.metrics,
                                  currentLevel: snapshot.projection.currentLevel ?? snapshot.metrics.currentLongestContinuous,
@@ -254,10 +270,23 @@ enum PlanActions {
                                      .map { ThresholdPace.Test(date: $0.date, distance: $0.distance, minutes: $0.duration) }).last?.secondsPer100)
     }
 
-    /// Fills the coming week automatically when nothing at all is planned.
+    /// Moves a swim to another day this week, and its copy on the Watch with it.
+    @MainActor
+    static func move(_ workout: Workout, to day: Date, in context: ModelContext) {
+        let all = (try? context.fetch(FetchDescriptor<Workout>())) ?? []
+        let moves = WeekPlanner.move(workout, to: day, among: all)
+        guard !moves.isEmpty else { return }
+        try? context.save()
+        Haptics.success()
+        Task { await WatchScheduler.shared.follow(moves, hour: max(ProfileStore.shared.profile.workoutReminderHour - 1, 5)) }
+    }
+
+    /// Plans the rest of this week, or next week, when no swim is open. Runs once more after the change to flexible weeks.
     @MainActor
     static func ensureWeekPlanned(in context: ModelContext) {
-        guard WeekPlanner.needsPlan(in: context) else { return }
+        let defaults = UserDefaults.standard
+        guard WeekPlanner.needsPlan(in: context) || !defaults.bool(forKey: WeekPlanner.flexibleWeeksKey) else { return }
+        defaults.set(true, forKey: WeekPlanner.flexibleWeeksKey)
         let sessions = (try? context.fetch(FetchDescriptor<SwimSession>())) ?? []
         let workouts = (try? context.fetch(FetchDescriptor<Workout>())) ?? []
         let phases = SeasonPlanStore.fetch(context)

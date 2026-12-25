@@ -128,7 +128,7 @@ struct SettingsView: View {
             Stepper(value: $store.profile.swimDaysPerWeek, in: 1...7) {
                 LabeledContent("Swims per week", value: "\(store.profile.swimDaysPerWeek)")
             }
-            WeekdayPicker(title: "Preferred swim days", selection: $store.profile.preferredSwimDays)
+            WeekdayPicker(title: "Usual swim days", selection: $store.profile.preferredSwimDays)
             Stepper(value: $store.profile.minimumWeekSwims, in: 1...7) {
                 LabeledContent("Kept week: swims", value: "\(store.profile.minimumWeekSwims)")
             }
@@ -138,18 +138,18 @@ struct SettingsView: View {
         } header: {
             Text("Swim Week")
         } footer: {
-            Text("A week is kept when you swim at least \(store.profile.minimumWeekSwims) times for \(store.profile.minimumSwimMinutes) minutes or more.")
+            Text("Swim on any days you like; your usual days are only where swims are suggested. A week is kept when you swim at least \(store.profile.minimumWeekSwims) times and one of them is the longer swim; swims beyond that are optional. The last \(WeekPlanner.finalStretchWeeks) weeks before the event plan at least \(WeekPlanner.finalStretchSwims) a week, one of them in open water. A swim counts when it lasts \(store.profile.minimumSwimMinutes) minutes or covers at least \(Int(SwimCount.planShare * 100))% of the yards planned for it.")
         }
     }
 
     private var strengthSection: some View {
         Section {
-            WeekdayPicker(title: "Strength days", selection: $store.profile.strengthDays)
+            WeekdayPicker(title: "Usual strength days", selection: $store.profile.strengthDays)
             WeekdayPicker(title: "Heavy leg days", selection: $store.profile.heavyLegDays)
         } header: {
             Text("Strength Training")
         } footer: {
-            Text("The coach avoids long swims the day after a heavy leg day.")
+            Text("Trade strength and swim days freely. The plan avoids suggesting the longer swim the day after heavy legs.")
         }
     }
 
