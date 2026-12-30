@@ -166,6 +166,31 @@ final class CoachNetworkTests: XCTestCase {
         do { _ = try await send(); XCTFail() } catch { XCTAssertTrue(error.localizedDescription.contains("API key")) }
     }
 
+    // MARK: Post-swim analysis
+
+    private func analyze() async throws -> WorkoutAnalysis? {
+        let session = SwimSession(date: .now, distance: 1150, duration: 30, notes: "", difficulty: 5)
+        container.mainContext.insert(session)
+        return try await service.analyzeWorkout(session: session, recentSessions: [])
+    }
+
+    func testAnalysisLeavesRoomForThinkingAndDecodes() async throws {
+        let answer = #"{"performanceScore": 7, "planCompletion": "unplanned", "planSummary": "No plan.", "insights": ["a", "b", "c"], "recommendation": "Rest less.", "swolfTrend": "stable", "paceTrend": "consistent", "effortVsPerformance": "efficient"}"#
+        MockAPI.responses = [(200, ["stop_reason": "end_turn", "content": [["type": "thinking", "thinking": "", "signature": "s"], ["type": "text", "text": answer]]])]
+        let analysis = try await analyze()
+        XCTAssertEqual(analysis?.performanceScore, 7)
+        let request = try XCTUnwrap(MockAPI.requests.first)
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(request["max_tokens"] as? Int), 8192, "thinking counts toward max_tokens")
+        let format = (request["output_config"] as? [String: Any])?["format"] as? [String: Any]
+        XCTAssertEqual(format?["type"] as? String, "json_schema")
+    }
+
+    func testAnalysisCutOffDuringThinkingSaysSo() async throws {
+        MockAPI.responses = [(200, ["stop_reason": "max_tokens", "content": [["type": "thinking", "thinking": "", "signature": "s"]]])]
+        do { _ = try await analyze(); XCTFail("expected an error") }
+        catch { XCTAssertTrue(error.localizedDescription.contains("cut off"), error.localizedDescription) }
+    }
+
     // MARK: Streaming
 
     private func sse(_ events: [[String: Any]]) -> String {

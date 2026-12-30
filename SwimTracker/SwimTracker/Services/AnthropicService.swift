@@ -856,16 +856,27 @@ final class AnthropicService {
 
         let body: [String: Any] = [
             "model": model,
-            "max_tokens": 1024,
+            // The model thinks before it answers, and thinking counts toward this limit. 1024 left no room for the answer.
+            "max_tokens": 8192,
+            "output_config": ["format": ["type": "json_schema", "schema": Self.analysisSchema] as [String: Any]],
             "system": "You are a supportive swim coach reviewing one swim for an athlete training for \(profile.eventName). Respond only with valid JSON.",
             "messages": [["role": "user", "content": details]]
         ]
 
         let json = try await post(body, apiKey: apiKey)
+        let stopReason = json["stop_reason"] as? String
+        if stopReason == "max_tokens" {
+            log.error("Analysis cut off at max_tokens")
+            throw AnthropicError.apiError("The coach's analysis got cut off before it finished. Try again.")
+        }
+        if stopReason == "refusal" {
+            log.error("Analysis refused")
+            throw AnthropicError.apiError("The coach couldn't review this swim. Try again, or pick another model in Settings → Coach.")
+        }
         let blocks = json["content"] as? [[String: Any]] ?? []
         let text = blocks.compactMap { $0["type"] as? String == "text" ? $0["text"] as? String : nil }.joined()
         guard var analysis = Self.decodeAnalysis(from: text) else {
-            log.error("Could not decode analysis: \(text.prefix(300), privacy: .public)")
+            log.error("Could not decode analysis (stop reason \(stopReason ?? "none", privacy: .public)): \(text.prefix(300), privacy: .public)")
             throw AnthropicError.parseError
         }
         analysis.continuousMinutes = continuousMinutes
@@ -873,6 +884,22 @@ final class AnthropicService {
         if plannedWorkout == nil, analysis.planCompletion == nil { analysis.planCompletion = "unplanned" }
         return analysis
     }
+
+    /// The API holds the answer to this shape. Must match `WorkoutAnalysis` (minus the fields the app computes).
+    static let analysisSchema: [String: Any] = {
+        func oneOf(_ values: String...) -> [String: Any] { ["type": "string", "enum": values] }
+        let properties: [String: Any] = [
+            "performanceScore": ["type": "integer"],
+            "planCompletion": oneOf("completed", "partial", "short_version", "unplanned"),
+            "planSummary": ["type": "string"],
+            "insights": ["type": "array", "items": ["type": "string"]] as [String: Any],
+            "recommendation": ["type": "string"],
+            "swolfTrend": oneOf("improving", "declining", "stable"),
+            "paceTrend": oneOf("faster", "slower", "consistent"),
+            "effortVsPerformance": oneOf("efficient", "hard_but_slow", "easy_cruise")
+        ]
+        return ["type": "object", "properties": properties, "required": properties.keys.sorted(), "additionalProperties": false]
+    }()
 
     static func decodeAnalysis(from text: String) -> WorkoutAnalysis? {
         var cleaned = text.trimmingCharacters(in: .whitespacesAndNewlines)
